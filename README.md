@@ -161,7 +161,7 @@ OpenElsewhere/
     │   ├── SettingsView.swift          # Settings window UI (Liquid Glass)
     │   ├── Destination.swift           # Combined browser + profile destination model
     │   ├── AppLinks.swift              # Outbound URLs and version string
-    │   ├── CompassLogo.swift           # Vector compass logo
+    │   ├── ForkLogo.swift              # Vector fork logo
     │   └── Models.swift                # RoutingRule + AppInfo
     └── Resources/
         ├── Info.plist                  # URL-scheme handler declarations
