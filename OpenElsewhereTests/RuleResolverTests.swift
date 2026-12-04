@@ -1,0 +1,67 @@
+import XCTest
+
+final class RuleResolverTests: XCTestCase {
+
+    private let whatsApp = "net.whatsapp.WhatsApp"
+    private let claude = "com.anthropic.claudefordesktop"
+
+    private lazy var r1 = RoutingRule(sourceAppBundleID: whatsApp, targetBrowserBundleID: "com.apple.Safari")
+    private lazy var r2 = RoutingRule(siteHosts: ["drive.google.com", "docs.google.com"],
+                                      targetBrowserBundleID: "com.brave.Browser")
+    private lazy var r3 = RoutingRule(sourceAppBundleID: whatsApp, siteHosts: ["github.com"],
+                                      targetBrowserBundleID: "com.google.Chrome")
+    private lazy var r4 = RoutingRule(siteHosts: ["google.com"], targetBrowserBundleID: "org.mozilla.firefox")
+    private lazy var r5 = RoutingRule(targetBrowserBundleID: "com.microsoft.edgemac")
+    private lazy var rules = [r1, r2, r3, r4, r5]
+
+    private func resolve(_ app: String, _ link: String, in list: [RoutingRule]? = nil) -> RoutingRule? {
+        RuleResolver.resolve(rules: list ?? rules, sourceApp: app, url: URL(string: link)!)
+    }
+
+    func test_appPlusSite_beatsSiteAndApp() {
+        XCTAssertEqual(resolve(whatsApp, "https://github.com/x"), r3)
+    }
+
+    func test_siteOnly_beatsAppOnly() {
+        XCTAssertEqual(resolve(whatsApp, "https://drive.google.com/d/1"), r2)
+    }
+
+    func test_longestSiteWins_withinTier() {
+        XCTAssertEqual(resolve(claude, "https://docs.google.com/a"), r2)
+        XCTAssertEqual(resolve(claude, "https://mail.google.com"), r4)
+    }
+
+    func test_appOnly_whenNoSiteMatches() {
+        XCTAssertEqual(resolve(whatsApp, "https://example.com"), r1)
+    }
+
+    func test_noMatch_returnsNil() {
+        XCTAssertNil(resolve(claude, "https://example.com"))
+    }
+
+    func test_inertRule_neverMatches() {
+        XCTAssertNil(resolve(whatsApp, "https://drive.google.com", in: [r5]))
+        XCTAssertNil(resolve(claude, "mailto:x@y.com", in: [r5]))
+    }
+
+    func test_nonWebURL_skipsSiteRules() {
+        XCTAssertEqual(resolve(whatsApp, "mailto:x@drive.google.com"), r1)
+        XCTAssertEqual(resolve(whatsApp, "file:///Users/x/drive.google.com.html"), r1)
+        XCTAssertNil(resolve(claude, "mailto:x@drive.google.com"))
+    }
+
+    func test_tie_sameLength_earlierWins() {
+        let first = RoutingRule(siteHosts: ["github.com"], targetBrowserBundleID: "com.apple.Safari")
+        let second = RoutingRule(siteHosts: ["github.com"], targetBrowserBundleID: "com.google.Chrome")
+        XCTAssertEqual(resolve(claude, "https://github.com", in: [first, second]), first)
+    }
+
+    func test_isShadowed() {
+        let r1b = RoutingRule(sourceAppBundleID: whatsApp, targetBrowserBundleID: "com.microsoft.edgemac")
+        let list = [r1, r3, r1b]
+        XCTAssertTrue(RuleResolver.isShadowed(r1b, in: list))
+        XCTAssertFalse(RuleResolver.isShadowed(r1, in: list))
+        XCTAssertFalse(RuleResolver.isShadowed(r3, in: list))
+        XCTAssertEqual(resolve(whatsApp, "https://example.com", in: [r1, r1b]), r1)
+    }
+}

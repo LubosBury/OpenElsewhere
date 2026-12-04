@@ -22,6 +22,9 @@ struct SettingsView: View {
     @State private var profileHelperInstalled = false
     @State private var showsHelperSheet = false
     @State private var launchAtLogin = false
+    /// The rule whose site popover is open, if any. Lifted here so adding a
+    /// rule or picking "Any app" can open it for the user.
+    @State private var editingSitesRuleID: UUID?
 
     /// Set by `BrowserLauncher` when macOS returns `errAEEventNotPermitted`
     /// from an AppleScript event, so the prompt appears without a reopen.
@@ -244,7 +247,7 @@ struct SettingsView: View {
 
             HStack(spacing: 12) {
                 rowText("Default browser",
-                        "Used when no rule matches the app a link came from.")
+                        "Used when no rule matches.")
                 Spacer(minLength: 8)
                 destinationMenu(
                     browserBundleID: routingEngine.defaultBrowserBundleID,
@@ -284,9 +287,20 @@ struct SettingsView: View {
                 .buttonStyle(OESoftButtonStyle())
             }
 
+            if routingEngine.showsUnreadableSiteRulesNotice {
+                unreadableSiteRulesNotice
+            }
+
             if routingEngine.rules.isEmpty {
                 emptyState
             } else {
+                // Rules stay in the order they were made — re-sorting by
+                // precedence would make a row jump away mid-edit — so the
+                // order they are checked in is stated instead.
+                Text("Checked most specific first: app + site, then site, then app.")
+                    .font(OEFont.rowSubtitle)
+                    .foregroundStyle(t.textTertiary)
+
                 ForEach($routingEngine.rules) { $rule in
                     ruleRow($rule)
                         .transition(.asymmetric(
@@ -298,58 +312,174 @@ struct SettingsView: View {
         }
     }
 
-    /// A rule reads as a sentence — the direction is carried by "Links from …
-    /// open in …", so the old arrow glyph is gone, and the destination menu
-    /// folds browser and profile into one choice.
+    /// A rule reads as a sentence — "Links from [app] to [sites] open in
+    /// [destination]" — where either the app or the sites may be left open
+    /// ("Any app", "any site"). The destination menu folds browser and
+    /// profile into one choice.
     private func ruleRow(_ rule: Binding<RoutingRule>) -> some View {
-        HStack(spacing: 8) {
-            if let icon = DestinationList.appIcon(for: rule.wrappedValue.sourceAppBundleID) {
+        let current = rule.wrappedValue
+        let warning = ruleWarning(current)
+
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 8) {
+                // The sentence wraps as whole clauses — "open in [destination]"
+                // drops to a second line when it doesn't fit — instead of
+                // squeezing its words into vertical stacks at narrow widths.
+                OEFlowLayout(spacing: 8, lineSpacing: 8) {
+                    HStack(spacing: 8) {
+                        ruleIcon(current)
+                        sentenceText("Links from")
+                        appMenu(rule)
+                    }
+                    HStack(spacing: 8) {
+                        sentenceText("to")
+                        // Keyed by id, not position: the popover can commit a typed
+                        // site as it closes, possibly after this rule was deleted.
+                        SiteChip(sites: Binding(
+                                    get: { routingEngine.rules.siteHosts(ofRule: current.id) },
+                                    set: { routingEngine.rules.setSiteHosts($0, ofRule: current.id) }
+                                 ),
+                                 isPresented: Binding(
+                                    get: { editingSitesRuleID == current.id },
+                                    // Only close if this row still owns the popover: a
+                                    // late close from the previous row mustn't
+                                    // cancel the one that just opened.
+                                    set: { isOpen in
+                                        if isOpen {
+                                            editingSitesRuleID = current.id
+                                        } else if editingSitesRuleID == current.id {
+                                            editingSitesRuleID = nil
+                                        }
+                                    }
+                                 ))
+                    }
+                    HStack(spacing: 8) {
+                        sentenceText("open in")
+                        destinationMenu(browserBundleID: current.targetBrowserBundleID,
+                                        profileDirectoryName: current.profileDirectoryName) { destination in
+                            rule.wrappedValue.targetBrowserBundleID = destination.browserBundleID
+                            rule.wrappedValue.profileDirectoryName = destination.profileDirectoryName
+                        }
+                    }
+                }
+
+                Spacer(minLength: 4)
+
+                Button {
+                    withAnimation(OE.springTight) {
+                        routingEngine.removeRule(id: current.id)
+                    }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .semibold))
+                }
+                .buttonStyle(OETextButtonStyle(color: t.textTertiary, hoverColor: t.danger))
+                .accessibilityLabel("Delete rule")
+            }
+
+            if let warning {
+                Text(warning)
+                    .font(OEFont.hint)
+                    .foregroundStyle(t.warn)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 11)
+        .oeSurface(warning == nil ? t.surfaceInset : t.warnSoft,
+                   border: warning == nil ? t.borderInset : t.warnLine,
+                   radius: OE.Radius.row)
+    }
+
+    private func sentenceText(_ text: String) -> some View {
+        Text(text)
+            .font(OEFont.sentence)
+            .foregroundStyle(t.textSecondary)
+            .fixedSize()
+    }
+
+    private func appMenu(_ rule: Binding<RoutingRule>) -> some View {
+        let current = rule.wrappedValue
+        return OEChipMenu(title: current.sourceAppBundleID.map(DestinationList.appName(for:)) ?? "Any app",
+                          maxTitleWidth: 130) {
+            Button {
+                rule.wrappedValue.sourceAppBundleID = nil
+                if rule.wrappedValue.siteHosts.isEmpty { openSites(for: current.id) }
+            } label: {
+                Label("Any app", systemImage: "globe")
+            }
+            Divider()
+            ForEach(allApps) { app in
+                // A second app-only rule for an app would never fire, so
+                // don't offer it. App + site rules are free to share an app.
+                let taken = current.siteHosts.isEmpty
+                    && hasOtherAppOnlyRule(for: app.bundleID, except: current.id)
+                Button {
+                    rule.wrappedValue.sourceAppBundleID = app.bundleID
+                } label: {
+                    OEMenuRowLabel(name: taken ? "\(app.name) — has a rule" : app.name, icon: app.icon)
+                }
+                .disabled(taken)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func ruleIcon(_ rule: RoutingRule) -> some View {
+        if let bundleID = rule.sourceAppBundleID {
+            if let icon = DestinationList.appIcon(for: bundleID) {
                 Image(nsImage: icon)
                     .resizable()
                     .frame(width: 18, height: 18)
             }
+        } else {
+            OEGlobeTile()
+        }
+    }
 
-            Text("Links from")
-                .font(OEFont.sentence)
-                .foregroundStyle(t.textSecondary)
+    /// Why a rule can't fire, if it can't: it has neither an app nor a site,
+    /// or an earlier app-only rule for the same app already covers it.
+    private func ruleWarning(_ rule: RoutingRule) -> String? {
+        if rule.isInert {
+            return "Pick an app or add a site — until then this rule does nothing."
+        }
+        if RuleResolver.isShadowed(rule, in: routingEngine.rules) {
+            let appName = DestinationList.appName(for: rule.sourceAppBundleID ?? "")
+            return "Another rule for \(appName) already covers this — this one never fires."
+        }
+        return nil
+    }
 
-            OEChipMenu(title: DestinationList.appName(for: rule.wrappedValue.sourceAppBundleID),
-                       maxTitleWidth: 150) {
-                ForEach(allApps) { app in
-                    Button {
-                        rule.wrappedValue.sourceAppBundleID = app.bundleID
-                    } label: {
-                        OEMenuRowLabel(name: app.name, icon: app.icon)
-                    }
-                }
+    private func hasOtherAppOnlyRule(for bundleID: String, except id: UUID) -> Bool {
+        routingEngine.rules.contains { $0.id != id && $0.isAppOnly && $0.sourceAppBundleID == bundleID }
+    }
+
+    /// Opens a rule's site popover on the next run-loop turn: straight after a
+    /// menu closes or a row is inserted, the anchor isn't ready to present yet.
+    private func openSites(for id: UUID) {
+        DispatchQueue.main.async { editingSitesRuleID = id }
+    }
+
+    /// Shown once saved site rules couldn't be read and only app rules were
+    /// recovered, so they don't just vanish without a word.
+    private var unreadableSiteRulesNotice: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(t.warn)
+            Text("Your site rules couldn't be read, so only app rules were loaded. Add the site rules again — the unreadable copy was kept as a backup.")
+                .font(OEFont.rowSubtitle)
+                .foregroundStyle(t.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button("Dismiss") {
+                withAnimation(OE.springTight) { routingEngine.dismissUnreadableSiteRulesNotice() }
             }
-
-            Text("open in")
-                .font(OEFont.sentence)
-                .foregroundStyle(t.textSecondary)
-
-            destinationMenu(browserBundleID: rule.wrappedValue.targetBrowserBundleID,
-                            profileDirectoryName: rule.wrappedValue.profileDirectoryName) { destination in
-                rule.wrappedValue.targetBrowserBundleID = destination.browserBundleID
-                rule.wrappedValue.profileDirectoryName = destination.profileDirectoryName
-            }
-
-            Spacer(minLength: 4)
-
-            Button {
-                withAnimation(OE.springTight) {
-                    routingEngine.removeRule(id: rule.wrappedValue.id)
-                }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .semibold))
-            }
-            .buttonStyle(OETextButtonStyle(color: t.textTertiary, hoverColor: t.danger))
-            .accessibilityLabel("Delete rule")
+            .buttonStyle(OETextButtonStyle(color: t.warn))
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 11)
-        .oeSurface(t.surfaceInset, border: t.borderInset, radius: OE.Radius.row)
+        .padding(.vertical, 10)
+        .oeSurface(t.warnSoft, border: t.warnLine, radius: OE.Radius.row)
     }
 
     private var emptyState: some View {
@@ -364,7 +494,7 @@ struct SettingsView: View {
 
             // Naming the current fallback beats stating the abstraction: the
             // user can see where links go today, so the offer is concrete.
-            Text("Every link goes to \(fallbackLabel). Add a rule to send links from one app somewhere else.")
+            Text("Every link goes to \(fallbackLabel). Add a rule to send links from one app, or to one site, somewhere else.")
                 .font(OEFont.rowSubtitle)
                 .foregroundStyle(t.textSecondary)
                 .multilineTextAlignment(.center)
@@ -538,14 +668,20 @@ struct SettingsView: View {
         DefaultBrowser.claim { checkIfDefault() }
     }
 
+    /// Adds a rule for the next app that has no app-only rule yet. When every
+    /// app has one, adds an "Any app" rule and opens its site editor instead —
+    /// never replacing or deleting an existing rule.
     private func addEmptyRule() {
-        let sourceApp = allApps.first(where: { app in
-            !routingEngine.rules.contains(where: { $0.sourceAppBundleID == app.bundleID })
-        })?.bundleID ?? allApps.first?.bundleID ?? ""
-        routingEngine.addRule(
-            sourceAppBundleID: sourceApp,
-            targetBrowserBundleID: routingEngine.defaultBrowserBundleID,
-            profileDirectoryName: routingEngine.defaultProfileDirectoryName
-        )
+        let covered = Set(routingEngine.rules.filter(\.isAppOnly).compactMap(\.sourceAppBundleID))
+        if let app = allApps.first(where: { !covered.contains($0.bundleID) }) {
+            routingEngine.addRule(sourceAppBundleID: app.bundleID,
+                                  targetBrowserBundleID: routingEngine.defaultBrowserBundleID,
+                                  profileDirectoryName: routingEngine.defaultProfileDirectoryName)
+        } else {
+            let id = routingEngine.addRule(sourceAppBundleID: nil,
+                                           targetBrowserBundleID: routingEngine.defaultBrowserBundleID,
+                                           profileDirectoryName: routingEngine.defaultProfileDirectoryName)
+            openSites(for: id)
+        }
     }
 }

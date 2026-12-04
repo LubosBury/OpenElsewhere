@@ -20,13 +20,14 @@ class RoutingEngine: ObservableObject {
         static let isEnabled = "isEnabled"
         static let defaultBrowserBundleID = "defaultBrowserBundleID"
         static let defaultProfileDirectoryName = "defaultProfileDirectoryName"
-        static let routingRules = "routingRules"
-        /// Prefix for corruption-recovery backups of bad routingRules blobs.
-        static let routingRulesBackupPrefix = "routingRules.invalid."
+        // Routing-rule keys live in `RuleStore`.
     }
 
+    /// Two-key rule storage that older builds can still read — see `RuleStore`.
+    private let store = RuleStore(defaults: .standard)
+
     @Published var rules: [RoutingRule] {
-        didSet { saveRules() }
+        didSet { store.save(rules) }
     }
 
     @Published var defaultBrowserBundleID: String {
@@ -39,6 +40,10 @@ class RoutingEngine: ObservableObject {
         }
     }
 
+    /// True when saved site rules couldn't be read at launch and only app
+    /// rules were recovered — Settings says so until the user dismisses it.
+    @Published private(set) var showsUnreadableSiteRulesNotice = false
+
     @Published var isEnabled: Bool {
         didSet { UserDefaults.standard.set(isEnabled, forKey: Keys.isEnabled) }
     }
@@ -48,30 +53,19 @@ class RoutingEngine: ObservableObject {
         self.isEnabled = defaults.object(forKey: Keys.isEnabled) as? Bool ?? true
         self.defaultBrowserBundleID = defaults.string(forKey: Keys.defaultBrowserBundleID) ?? "com.apple.Safari"
         self.defaultProfileDirectoryName = defaults.string(forKey: Keys.defaultProfileDirectoryName)
-        self.rules = Self.loadRules(from: defaults)
+        self.rules = store.load()
+        self.showsUnreadableSiteRulesNotice = store.unreadableSiteRulesBackupKey != nil
     }
 
-    /// Load rules with corruption recovery. If decode fails we preserve the
-    /// bad blob under a timestamped key so it can be inspected or restored,
-    /// then start with an empty rule list. This prevents a schema/format bug
-    /// from silently wiping a user's configuration with no trail.
-    private static func loadRules(from defaults: UserDefaults) -> [RoutingRule] {
-        guard let data = defaults.data(forKey: Keys.routingRules) else { return [] }
-        do {
-            return try JSONDecoder().decode([RoutingRule].self, from: data)
-        } catch {
-            let backupKey = Keys.routingRulesBackupPrefix + String(Int(Date().timeIntervalSince1970))
-            defaults.set(data, forKey: backupKey)
-            print("""
-                  OpenElsewhere: failed to decode routingRules — \(error.localizedDescription). \
-                  Corrupted blob preserved under UserDefaults key \(backupKey). Starting with an empty rule list.
-                  """)
-            return []
-        }
+    func dismissUnreadableSiteRulesNotice() {
+        store.dismissUnreadableSiteRulesNotice()
+        showsUnreadableSiteRulesNotice = false
     }
 
-    func destination(forSourceApp bundleID: String) -> RoutingDestination {
-        if let rule = rules.first(where: { $0.sourceAppBundleID == bundleID }) {
+    /// Where a link from `bundleID` should open — the winning rule by the
+    /// fixed precedence in `RuleResolver`, or the default browser.
+    func destination(forSourceApp bundleID: String, url: URL) -> RoutingDestination {
+        if let rule = RuleResolver.resolve(rules: rules, sourceApp: bundleID, url: url) {
             return RoutingDestination(
                 browserBundleID: rule.targetBrowserBundleID,
                 profileDirectoryName: rule.profileDirectoryName
@@ -83,27 +77,24 @@ class RoutingEngine: ObservableObject {
         )
     }
 
-    func addRule(sourceAppBundleID: String, targetBrowserBundleID: String, profileDirectoryName: String? = nil) {
-        rules.removeAll { $0.sourceAppBundleID == sourceAppBundleID }
-        rules.append(RoutingRule(
-            sourceAppBundleID: sourceAppBundleID,
-            targetBrowserBundleID: targetBrowserBundleID,
-            profileDirectoryName: profileDirectoryName
-        ))
+    /// Appends a rule and returns its id. Never removes anything: one app can
+    /// have several app + site rules, and a duplicate app-only rule is shown
+    /// as shadowed in Settings rather than silently deleted.
+    @discardableResult
+    func addRule(sourceAppBundleID: String?,
+                 siteHosts: [String] = [],
+                 targetBrowserBundleID: String,
+                 profileDirectoryName: String?) -> UUID {
+        let rule = RoutingRule(sourceAppBundleID: sourceAppBundleID,
+                               siteHosts: siteHosts,
+                               targetBrowserBundleID: targetBrowserBundleID,
+                               profileDirectoryName: profileDirectoryName)
+        rules.append(rule)
+        return rule.id
     }
 
     func removeRule(id: UUID) {
         rules.removeAll { $0.id == id }
     }
 
-    private func saveRules() {
-        do {
-            let data = try JSONEncoder().encode(rules)
-            UserDefaults.standard.set(data, forKey: Keys.routingRules)
-        } catch {
-            // Encoding our own Codable shouldn't fail, but if it does we'd
-            // rather log than silently lose state.
-            print("OpenElsewhere: failed to encode routingRules — \(error.localizedDescription)")
-        }
-    }
 }

@@ -34,6 +34,10 @@ schemes:
       storeKitConfiguration: OpenElsewhere.storekit
     profile:
       config: Release
+    test:
+      config: Debug
+      targets:
+        - OpenElsewhereTests
     analyze:
       config: Debug
     archive:
@@ -119,3 +123,25 @@ targets:
           CODE_SIGN_STYLE: Manual
           CODE_SIGN_ENTITLEMENTS: OpenElsewhere/Resources/OpenElsewhere-AppStore.entitlements
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: APP_STORE
+
+  # Unit tests for the pure routing logic. Not hosted: the files under test
+  # are compiled straight into the bundle, so the app never launches during a
+  # test run (it would register as a URL handler and may show onboarding).
+  # Ad-hoc signed so tests run on a Mac without the release team's certificate.
+  OpenElsewhereTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - OpenElsewhereTests
+      - OpenElsewhere/Sources/SiteHost.swift
+      - OpenElsewhere/Sources/Models.swift
+      - OpenElsewhere/Sources/RuleStore.swift
+      - OpenElsewhere/Sources/RuleResolver.swift
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.9"
+        MACOSX_DEPLOYMENT_TARGET: "26.0"
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        PRODUCT_BUNDLE_IDENTIFIER: com.openelsewhere.tests
