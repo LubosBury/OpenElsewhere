@@ -10,6 +10,7 @@
 		008824DE8A6E35B6AF97C8ED /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = F52E2CAADA3308A79A640A7C /* DesignSystem.swift */; };
 		02BD54CB5C8DAA9E7EB2494B /* SiteHostTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC2C6D2A4AF6B730DC0DEF9B /* SiteHostTests.swift */; };
 		09995F95B0D6CB59CC908348 /* BrowserDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 252A03BBDB535BAD423B5947 /* BrowserDiscovery.swift */; };
+		1527B3BE383F45738862BB54 /* SiteListPopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A747D8F96B1859BD5A73419 /* SiteListPopover.swift */; };
 		18B3D51EEE76E4145A4A1DCD /* BrowserLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65B67CD0C27D22BDA49B4B7A /* BrowserLauncher.swift */; };
 		1E520886E0CD4BCBDE6DB27B /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55635AC5DF95D7D006175EB9 /* AppDelegate.swift */; };
 		1E7B93C38DB9C57822A4A505 /* CompassLogo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 699E6900CDFE204DA58DEC82 /* CompassLogo.swift */; };
@@ -55,6 +56,7 @@
 		51FE9FAE2FA94FCAC0744FE3 /* BrowserProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserProfile.swift; sourceTree = "<group>"; };
 		55635AC5DF95D7D006175EB9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		57363341694DBEA8459933CB /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarView.swift; sourceTree = "<group>"; };
+		5A747D8F96B1859BD5A73419 /* SiteListPopover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteListPopover.swift; sourceTree = "<group>"; };
 		5B648F5D2210D90D67F1A4E1 /* Capabilities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Capabilities.swift; sourceTree = "<group>"; };
 		5ED751B65F68B596CA7FD8BC /* OpenElsewhere.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OpenElsewhere.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		65B67CD0C27D22BDA49B4B7A /* BrowserLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserLauncher.swift; sourceTree = "<group>"; };
@@ -111,6 +113,7 @@
 				3436BF9AA0A7EB32CAA77AA9 /* SettingsView.swift */,
 				C01BDEDDA4103E23D84F3D0C /* SetupTask.swift */,
 				F5BCDDFE6BB4EFCB954AB2DA /* SiteHost.swift */,
+				5A747D8F96B1859BD5A73419 /* SiteListPopover.swift */,
 				B7DA00BB47E16C0565A0FCF9 /* TipJar.swift */,
 			);
 			name = Sources;
@@ -259,6 +262,7 @@
 				4C974C77D33F875A8DAC0792 /* SettingsView.swift in Sources */,
 				25C32CEB6936062CD062CE7B /* SetupTask.swift in Sources */,
 				9B35AE6B425D1E5B668BCE47 /* SiteHost.swift in Sources */,
+				1527B3BE383F45738862BB54 /* SiteListPopover.swift in Sources */,
 				476924D198593795650C021E /* TipJar.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
