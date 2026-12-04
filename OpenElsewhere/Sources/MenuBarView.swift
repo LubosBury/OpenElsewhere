@@ -86,13 +86,13 @@ struct MenuBarView: View {
 
     private func ruleRow(_ rule: RoutingRule) -> some View {
         HStack(spacing: 8) {
-            if let icon = DestinationList.appIcon(for: rule.sourceAppBundleID) {
+            if let icon = DestinationList.appIcon(for: rule.sourceAppBundleID ?? "") {
                 Image(nsImage: icon)
                     .resizable()
                     .frame(width: 18, height: 18)
                     .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             }
-            Text(DestinationList.appName(for: rule.sourceAppBundleID))
+            Text(DestinationList.appName(for: rule.sourceAppBundleID ?? ""))
                 .foregroundStyle(t.textPrimary)
             Text("→")
                 .foregroundStyle(t.textTertiary)

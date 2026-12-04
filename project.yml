@@ -134,6 +134,8 @@ targets:
     sources:
       - OpenElsewhereTests
       - OpenElsewhere/Sources/SiteHost.swift
+      - OpenElsewhere/Sources/Models.swift
+      - OpenElsewhere/Sources/RuleStore.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

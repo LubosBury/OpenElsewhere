@@ -303,7 +303,7 @@ struct SettingsView: View {
     /// folds browser and profile into one choice.
     private func ruleRow(_ rule: Binding<RoutingRule>) -> some View {
         HStack(spacing: 8) {
-            if let icon = DestinationList.appIcon(for: rule.wrappedValue.sourceAppBundleID) {
+            if let icon = DestinationList.appIcon(for: rule.wrappedValue.sourceAppBundleID ?? "") {
                 Image(nsImage: icon)
                     .resizable()
                     .frame(width: 18, height: 18)
@@ -313,7 +313,7 @@ struct SettingsView: View {
                 .font(OEFont.sentence)
                 .foregroundStyle(t.textSecondary)
 
-            OEChipMenu(title: DestinationList.appName(for: rule.wrappedValue.sourceAppBundleID),
+            OEChipMenu(title: DestinationList.appName(for: rule.wrappedValue.sourceAppBundleID ?? ""),
                        maxTitleWidth: 150) {
                 ForEach(allApps) { app in
                     Button {
