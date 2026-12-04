@@ -1,0 +1,83 @@
+import Foundation
+
+/// Sites for site rules: turning whatever the user typed into a bare host,
+/// and deciding whether a link's host belongs to one of those sites.
+///
+/// A site matches itself and every subdomain under it, so `google.com`
+/// covers `drive.google.com` but never `evilgoogle.com`.
+enum SiteHost {
+
+    /// Normalize user input into a bare, lowercased host, or `nil` if it
+    /// cannot be one.
+    ///
+    /// Accepts a pasted URL (`https://drive.google.com/drive/u/0`), a host
+    /// with port, userinfo, a leading `*.` or `www.`, or a trailing dot —
+    /// all reduce to `drive.google.com`. Rejects empty input, anything with
+    /// whitespace inside, and single labels like `localhost`.
+    static func normalize(_ input: String) -> String? {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+
+        var host: String
+        if let url = URL(string: trimmed), url.scheme != nil,
+           let parsed = url.host(percentEncoded: false), !parsed.isEmpty {
+            host = parsed
+        } else {
+            host = trimmed
+            if let schemeEnd = host.range(of: "^[A-Za-z][A-Za-z0-9+.-]*://",
+                                          options: .regularExpression) {
+                host.removeSubrange(schemeEnd)
+            }
+            if let cut = host.firstIndex(where: { "/?#".contains($0) }) {
+                host = String(host[..<cut])
+            }
+            if let at = host.lastIndex(of: "@") {
+                host = String(host[host.index(after: at)...])
+            }
+            if let colon = host.lastIndex(of: ":") {
+                host = String(host[..<colon])
+            }
+        }
+
+        host = host.lowercased()
+        if host.hasPrefix("*.") { host.removeFirst(2) }
+        if host.hasPrefix("www.") { host.removeFirst(4) }
+        while host.hasSuffix(".") { host.removeLast() }
+
+        guard !host.isEmpty,
+              host.contains("."),
+              host.rangeOfCharacter(from: .whitespacesAndNewlines) == nil
+        else { return nil }
+        return host
+    }
+
+    /// The host of a web link, lowercased and without a trailing dot.
+    /// `nil` for anything that is not `http`/`https` or has no host — such
+    /// links are never matched against sites.
+    static func host(of url: URL) -> String? {
+        guard let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              var host = url.host(percentEncoded: false)?.lowercased(),
+              !host.isEmpty
+        else { return nil }
+        while host.hasSuffix(".") { host.removeLast() }
+        return host.isEmpty ? nil : host
+    }
+
+    /// Length of the longest site in `sites` that `host` falls under, or
+    /// `nil` if none does. The length is how routing picks the most specific
+    /// rule when several match.
+    static func matchLength(host: String, sites: [String]) -> Int? {
+        sites
+            .filter { host == $0 || host.hasSuffix("." + $0) }
+            .map(\.count)
+            .max()
+    }
+
+    /// One-line label for a site list: `nil` for none, the host for one,
+    /// `"first +N"` for several.
+    static func summary(_ sites: [String]) -> String? {
+        guard let first = sites.first else { return nil }
+        return sites.count == 1 ? first : "\(first) +\(sites.count - 1)"
+    }
+}
