@@ -317,55 +317,32 @@ struct SettingsView: View {
         let warning = ruleWarning(current)
 
         return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                ruleIcon(current)
-
-                Text("Links from")
-                    .font(OEFont.sentence)
-                    .foregroundStyle(t.textSecondary)
-
-                OEChipMenu(title: current.sourceAppBundleID.map(DestinationList.appName(for:)) ?? "Any app",
-                           maxTitleWidth: 130) {
-                    Button {
-                        rule.wrappedValue.sourceAppBundleID = nil
-                        if rule.wrappedValue.siteHosts.isEmpty { openSites(for: current.id) }
-                    } label: {
-                        Label("Any app", systemImage: "globe")
+            HStack(alignment: .center, spacing: 8) {
+                // The sentence wraps as whole clauses — "open in [destination]"
+                // drops to a second line when it doesn't fit — instead of
+                // squeezing its words into vertical stacks at narrow widths.
+                OEFlowLayout(spacing: 8, lineSpacing: 8) {
+                    HStack(spacing: 8) {
+                        ruleIcon(current)
+                        sentenceText("Links from")
+                        appMenu(rule)
                     }
-                    Divider()
-                    ForEach(allApps) { app in
-                        // A second app-only rule for an app would never fire,
-                        // so don't offer it. App + site rules are free to share
-                        // an app.
-                        let taken = current.siteHosts.isEmpty
-                            && hasOtherAppOnlyRule(for: app.bundleID, except: current.id)
-                        Button {
-                            rule.wrappedValue.sourceAppBundleID = app.bundleID
-                        } label: {
-                            OEMenuRowLabel(name: taken ? "\(app.name) — has a rule" : app.name, icon: app.icon)
+                    HStack(spacing: 8) {
+                        sentenceText("to")
+                        SiteChip(sites: rule.siteHosts,
+                                 isPresented: Binding(
+                                    get: { editingSitesRuleID == current.id },
+                                    set: { editingSitesRuleID = $0 ? current.id : nil }
+                                 ))
+                    }
+                    HStack(spacing: 8) {
+                        sentenceText("open in")
+                        destinationMenu(browserBundleID: current.targetBrowserBundleID,
+                                        profileDirectoryName: current.profileDirectoryName) { destination in
+                            rule.wrappedValue.targetBrowserBundleID = destination.browserBundleID
+                            rule.wrappedValue.profileDirectoryName = destination.profileDirectoryName
                         }
-                        .disabled(taken)
                     }
-                }
-
-                Text("to")
-                    .font(OEFont.sentence)
-                    .foregroundStyle(t.textSecondary)
-
-                SiteChip(sites: rule.siteHosts,
-                         isPresented: Binding(
-                            get: { editingSitesRuleID == current.id },
-                            set: { editingSitesRuleID = $0 ? current.id : nil }
-                         ))
-
-                Text("open in")
-                    .font(OEFont.sentence)
-                    .foregroundStyle(t.textSecondary)
-
-                destinationMenu(browserBundleID: current.targetBrowserBundleID,
-                                profileDirectoryName: current.profileDirectoryName) { destination in
-                    rule.wrappedValue.targetBrowserBundleID = destination.browserBundleID
-                    rule.wrappedValue.profileDirectoryName = destination.profileDirectoryName
                 }
 
                 Spacer(minLength: 4)
@@ -394,6 +371,39 @@ struct SettingsView: View {
         .oeSurface(warning == nil ? t.surfaceInset : t.warnSoft,
                    border: warning == nil ? t.borderInset : t.warnLine,
                    radius: OE.Radius.row)
+    }
+
+    private func sentenceText(_ text: String) -> some View {
+        Text(text)
+            .font(OEFont.sentence)
+            .foregroundStyle(t.textSecondary)
+            .fixedSize()
+    }
+
+    private func appMenu(_ rule: Binding<RoutingRule>) -> some View {
+        let current = rule.wrappedValue
+        return OEChipMenu(title: current.sourceAppBundleID.map(DestinationList.appName(for:)) ?? "Any app",
+                          maxTitleWidth: 130) {
+            Button {
+                rule.wrappedValue.sourceAppBundleID = nil
+                if rule.wrappedValue.siteHosts.isEmpty { openSites(for: current.id) }
+            } label: {
+                Label("Any app", systemImage: "globe")
+            }
+            Divider()
+            ForEach(allApps) { app in
+                // A second app-only rule for an app would never fire, so
+                // don't offer it. App + site rules are free to share an app.
+                let taken = current.siteHosts.isEmpty
+                    && hasOtherAppOnlyRule(for: app.bundleID, except: current.id)
+                Button {
+                    rule.wrappedValue.sourceAppBundleID = app.bundleID
+                } label: {
+                    OEMenuRowLabel(name: taken ? "\(app.name) — has a rule" : app.name, icon: app.icon)
+                }
+                .disabled(taken)
+            }
+        }
     }
 
     @ViewBuilder

@@ -35,11 +35,13 @@ struct SiteChip: View {
                             .padding(.horizontal, 6)
                             .padding(.vertical, 1)
                             .background(Capsule().fill(t.accentSoft))
+                            .fixedSize()
                     }
                 } else {
                     Text("any site")
                         .font(OEFont.sentence)
                         .foregroundStyle(t.textTertiary)
+                        .fixedSize()
                 }
                 Image(systemName: "chevron.down")
                     .font(.system(size: 8, weight: .semibold))
