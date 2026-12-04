@@ -60,6 +60,25 @@ enum SiteHost {
     private static let hostnamePattern =
         #"^[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?)+$"#
 
+    /// Normalize a pasted list — sites separated by commas, semicolons or line
+    /// breaks — into hosts, in order and without duplicates, plus the parts
+    /// that aren't sites. Spaces don't separate: "drive google.com" is a
+    /// typo, and splitting it would quietly yield a rule for google.com.
+    static func normalizeList(_ input: String) -> (hosts: [String], rejected: [String]) {
+        var hosts: [String] = []
+        var rejected: [String] = []
+        for part in input.components(separatedBy: CharacterSet(charactersIn: ",;").union(.newlines)) {
+            let trimmed = part.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty else { continue }
+            if let host = normalize(trimmed) {
+                if !hosts.contains(host) { hosts.append(host) }
+            } else {
+                rejected.append(trimmed)
+            }
+        }
+        return (hosts, rejected)
+    }
+
     /// The host of a web link, lowercased and without a trailing dot.
     /// `nil` for anything that is not `http`/`https` or has no host — such
     /// links are never matched against sites.

@@ -44,6 +44,34 @@ final class SiteHostTests: XCTestCase {
         }
     }
 
+    // MARK: - normalizeList
+
+    func test_normalizeList_splitsPastedLists() {
+        let result = SiteHost.normalizeList("drive.google.com, https://docs.google.com/x;\ncalendar.google.com")
+        XCTAssertEqual(result.hosts, ["drive.google.com", "docs.google.com", "calendar.google.com"])
+        XCTAssertEqual(result.rejected, [])
+    }
+
+    func test_normalizeList_keepsRejectedPartsAndDropsDuplicates() {
+        let result = SiteHost.normalizeList("github.com, foo..com\ngithub.com; localhost")
+        XCTAssertEqual(result.hosts, ["github.com"])
+        XCTAssertEqual(result.rejected, ["foo..com", "localhost"])
+    }
+
+    /// Spaces are not separators: "drive google.com" is a typo, and splitting
+    /// it would quietly create a rule for all of google.com.
+    func test_normalizeList_doesNotSplitOnSpaces() {
+        let result = SiteHost.normalizeList("drive google.com")
+        XCTAssertEqual(result.hosts, [])
+        XCTAssertEqual(result.rejected, ["drive google.com"])
+    }
+
+    func test_normalizeList_emptyInput() {
+        let result = SiteHost.normalizeList("  ,; ")
+        XCTAssertEqual(result.hosts, [])
+        XCTAssertEqual(result.rejected, [])
+    }
+
     // MARK: - host(of:)
 
     func test_host_ofURL_normalizesShape() {

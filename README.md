@@ -125,7 +125,7 @@ Switch back to OpenElsewhere and the card disappears. The script only ever runs 
 2. Click the icon → **Settings…**
 3. Click **Make it Default** to register OpenElsewhere as your default link handler. (On the App Store build this button reads **Open System Settings** instead, because sandboxed apps aren't allowed to change the default handler themselves — pick OpenElsewhere under **Default web browser**.) Your old default browser is remembered by macOS and can be restored any time in **System Settings → Desktop & Dock → Default web browser**.
 4. Pick a **Default Browser** — the fallback when no rule matches (usually Safari).
-5. Click **+ Add Rule** to create app-to-browser mappings. Use the **to** chip to limit a rule to sites, or pick **Any app** to send a site's links to one browser whatever app they come from.
+5. Click **+ Add Rule** to create app-to-browser mappings. Use the **to** chip to limit a rule to sites, or pick **Any app** to send a site's links to one browser whatever app they come from. You can paste several sites at once, separated by commas.
 6. Optionally pick a **profile** next to each rule (shown only for browsers that support them).
 
 The first time a rule routes a link into Arc or Dia, macOS will ask:

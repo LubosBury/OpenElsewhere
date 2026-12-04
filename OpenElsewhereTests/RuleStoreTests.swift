@@ -68,6 +68,33 @@ final class RuleStoreTests: XCTestCase {
         XCTAssertNil(raw[1]["sourceAppBundleID"], "any app is an absent key, not null or \"\"")
     }
 
+    /// The pre-site-rules `RoutingRule`, field for field (git 9dd4731) — with
+    /// the synthesized `Codable` an older build decodes the legacy key with.
+    private struct OldBuildRule: Codable, Equatable {
+        var id: UUID
+        var sourceAppBundleID: String
+        var targetBrowserBundleID: String
+        var profileDirectoryName: String?
+    }
+
+    /// The compatibility promise itself: what this build writes to the legacy
+    /// key decodes in an older build, and holds exactly the app-only rules.
+    func test_legacyKey_decodesWithTheOldBuildsStruct() throws {
+        let appOnly = RoutingRule(sourceAppBundleID: whatsApp, targetBrowserBundleID: "com.apple.Safari",
+                                  profileDirectoryName: "Profile 1")
+        let anyApp = RoutingRule(siteHosts: ["drive.google.com"], targetBrowserBundleID: "com.brave.Browser")
+        let appAndSite = RoutingRule(sourceAppBundleID: claude, siteHosts: ["github.com"],
+                                     targetBrowserBundleID: "com.google.Chrome")
+        RuleStore(defaults: defaults).save([appOnly, anyApp, appAndSite])
+
+        let legacy = try XCTUnwrap(defaults.data(forKey: RuleStore.legacyKey))
+        let decoded = try JSONDecoder().decode([OldBuildRule].self, from: legacy)
+
+        XCTAssertEqual(decoded, [OldBuildRule(id: appOnly.id, sourceAppBundleID: whatsApp,
+                                              targetBrowserBundleID: "com.apple.Safari",
+                                              profileDirectoryName: "Profile 1")])
+    }
+
     func test_missingV2_fallsBackToLegacy() {
         defaults.set(Data(legacyFixture.utf8), forKey: RuleStore.legacyKey)
 
@@ -84,6 +111,34 @@ final class RuleStoreTests: XCTestCase {
         let backups = backupKeys()
         XCTAssertEqual(backups.count, 1)
         XCTAssertEqual(defaults.data(forKey: backups[0]), Data("nope".utf8))
+    }
+
+    /// Site rules that couldn't be read must not vanish silently, and the
+    /// broken copy must not be backed up again on every launch.
+    func test_corruptV2_raisesNotice_rewritesV2_andBacksUpOnlyOnce() throws {
+        defaults.set(Data("nope".utf8), forKey: RuleStore.v2Key)
+        defaults.set(Data(legacyFixture.utf8), forKey: RuleStore.legacyKey)
+        let store = RuleStore(defaults: defaults)
+
+        let first = store.load()
+
+        let backup = try XCTUnwrap(backupKeys().first)
+        XCTAssertEqual(store.unreadableSiteRulesBackupKey, backup)
+        let v2 = try XCTUnwrap(defaults.data(forKey: RuleStore.v2Key))
+        XCTAssertEqual(try JSONDecoder().decode([RoutingRule].self, from: v2), first)
+
+        XCTAssertEqual(store.load(), first)
+        XCTAssertEqual(backupKeys().count, 1, "a second launch must not back up again")
+
+        store.dismissUnreadableSiteRulesNotice()
+        XCTAssertNil(store.unreadableSiteRulesBackupKey)
+    }
+
+    func test_healthyLoad_raisesNoNotice() {
+        defaults.set(Data(legacyFixture.utf8), forKey: RuleStore.legacyKey)
+        let store = RuleStore(defaults: defaults)
+        _ = store.load()
+        XCTAssertNil(store.unreadableSiteRulesBackupKey)
     }
 
     func test_corruptLegacy_noV2_backsUpAndReturnsEmpty() {

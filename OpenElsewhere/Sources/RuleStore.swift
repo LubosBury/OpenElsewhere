@@ -18,6 +18,10 @@ struct RuleStore {
     static let legacyKey = "routingRules"
     /// Prefix for corruption-recovery backups of blobs that failed to decode.
     static let backupPrefix = "routingRules.invalid."
+    /// Set when the v2 list couldn't be read and only app rules were
+    /// recovered; holds the backup key. Settings shows a notice until the
+    /// user dismisses it.
+    static let unreadableNoticeKey = "routingRules.v2.unreadableBackupKey"
 
     let defaults: UserDefaults
 
@@ -31,10 +35,35 @@ struct RuleStore {
     /// v2 blob falls back to the legacy key, so app rules survive it.
     func load() -> [RoutingRule] {
         if let data = defaults.data(forKey: Self.v2Key) {
-            if let rules = decode(data, key: Self.v2Key) { return rules }
+            switch decode(data, key: Self.v2Key) {
+            case .success(let rules):
+                return rules
+            case .failure(let backup):
+                // Site rules are lost (their blob is in the backup). Say so in
+                // Settings, and write v2 again from what survived so the next
+                // launch doesn't back up the same broken blob once more.
+                let recovered = loadLegacy()
+                defaults.set(backup.key, forKey: Self.unreadableNoticeKey)
+                save(recovered)
+                return recovered
+            }
         }
+        return loadLegacy()
+    }
+
+    /// The backup key of site rules that couldn't be read, while the user
+    /// hasn't dismissed the notice about them.
+    var unreadableSiteRulesBackupKey: String? {
+        defaults.string(forKey: Self.unreadableNoticeKey)
+    }
+
+    func dismissUnreadableSiteRulesNotice() {
+        defaults.removeObject(forKey: Self.unreadableNoticeKey)
+    }
+
+    private func loadLegacy() -> [RoutingRule] {
         guard let data = defaults.data(forKey: Self.legacyKey) else { return [] }
-        return decode(data, key: Self.legacyKey) ?? []
+        return (try? decode(data, key: Self.legacyKey).get()) ?? []
     }
 
     func save(_ rules: [RoutingRule]) {
@@ -49,9 +78,12 @@ struct RuleStore {
         }
     }
 
-    private func decode(_ data: Data, key: String) -> [RoutingRule]? {
+    /// The key a blob that failed to decode was backed up under.
+    private struct BackedUp: Error { let key: String }
+
+    private func decode(_ data: Data, key: String) -> Result<[RoutingRule], BackedUp> {
         do {
-            return try JSONDecoder().decode([RoutingRule].self, from: data)
+            return .success(try JSONDecoder().decode([RoutingRule].self, from: data))
         } catch {
             // The source key is part of the name so a corrupt v2 blob and a
             // corrupt legacy blob in the same second don't overwrite each other.
@@ -61,7 +93,7 @@ struct RuleStore {
                   OpenElsewhere: failed to decode \(key) — \(error.localizedDescription). \
                   Corrupted blob preserved under UserDefaults key \(backupKey).
                   """)
-            return nil
+            return .failure(BackedUp(key: backupKey))
         }
     }
 }

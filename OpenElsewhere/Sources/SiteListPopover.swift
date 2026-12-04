@@ -73,7 +73,11 @@ struct SiteListPopover: View {
 
     @State private var draft = ""
     @State private var error: String?
+    /// The field text the error was raised for, so committing a partly-bad
+    /// list (which rewrites the field) doesn't immediately clear its own error.
+    @State private var errorDraft: String?
     @FocusState private var fieldFocused: Bool
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -116,8 +120,16 @@ struct SiteListPopover: View {
                            border: error != nil ? t.danger : (fieldFocused ? t.accentLine : t.borderHairline),
                            radius: OE.Radius.control)
                 .focused($fieldFocused)
-                .onSubmit { _ = commitDraft() }
-                .onChange(of: draft) { _, _ in error = nil }
+                .onSubmit { commitDraft() }
+                // Escape means cancel: drop the half-typed text before the
+                // popover closes, so closing doesn't add it.
+                .onExitCommand {
+                    draft = ""
+                    dismiss()
+                }
+                .onChange(of: draft) { _, newValue in
+                    if newValue != errorDraft { error = nil }
+                }
 
             if let error {
                 Text(error)
@@ -133,19 +145,24 @@ struct SiteListPopover: View {
         .frame(width: 280)
         .onAppear { fieldFocused = true }
         // Typing a site and clicking away reads as "add it", so keep a valid
-        // draft rather than dropping it with the popover.
-        .onDisappear { if !draft.isEmpty { _ = commitDraft(showingError: false) } }
+        // draft rather than dropping it with the popover. (Escape clears the
+        // draft first — see `onExitCommand`.)
+        .onDisappear { if !draft.isEmpty { commitDraft(showingError: false) } }
     }
 
-    /// Adds the draft if it normalizes to a site. Returns whether it did.
+    /// Adds every site in the draft — one, or a pasted list separated by
+    /// commas, semicolons or line breaks. Anything that isn't a site stays in
+    /// the field with an error. Returns whether anything was added.
+    @discardableResult
     private func commitDraft(showingError: Bool = true) -> Bool {
-        guard let host = SiteHost.normalize(draft) else {
-            if showingError { error = "Enter a site like drive.google.com" }
-            return false
+        let (hosts, rejected) = SiteHost.normalizeList(draft)
+        for host in hosts where !sites.contains(host) { sites.append(host) }
+        draft = rejected.joined(separator: ", ")
+        if !rejected.isEmpty, showingError {
+            error = "Enter a site like drive.google.com"
+            errorDraft = draft
         }
-        if !sites.contains(host) { sites.append(host) }
-        draft = ""
-        return true
+        return !hosts.isEmpty
     }
 }
 

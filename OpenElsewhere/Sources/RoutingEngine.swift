@@ -40,6 +40,10 @@ class RoutingEngine: ObservableObject {
         }
     }
 
+    /// True when saved site rules couldn't be read at launch and only app
+    /// rules were recovered — Settings says so until the user dismisses it.
+    @Published private(set) var showsUnreadableSiteRulesNotice = false
+
     @Published var isEnabled: Bool {
         didSet { UserDefaults.standard.set(isEnabled, forKey: Keys.isEnabled) }
     }
@@ -50,6 +54,12 @@ class RoutingEngine: ObservableObject {
         self.defaultBrowserBundleID = defaults.string(forKey: Keys.defaultBrowserBundleID) ?? "com.apple.Safari"
         self.defaultProfileDirectoryName = defaults.string(forKey: Keys.defaultProfileDirectoryName)
         self.rules = store.load()
+        self.showsUnreadableSiteRulesNotice = store.unreadableSiteRulesBackupKey != nil
+    }
+
+    func dismissUnreadableSiteRulesNotice() {
+        store.dismissUnreadableSiteRulesNotice()
+        showsUnreadableSiteRulesNotice = false
     }
 
     /// Where a link from `bundleID` should open — the winning rule by the

@@ -58,7 +58,7 @@ The full rule list moves to a **new key, `routingRules.v2`**, and the legacy `ro
 - routes app-only rules exactly as before;
 - never sees site rules, so an app + site rule (WhatsApp + github.com → Chrome) can't be misread as "all WhatsApp links → Chrome", and its `addRule` can't delete site rules.
 
-On load: if `routingRules.v2` exists, use it; otherwise decode the legacy key, which is today's format and migrates to rules with no sites. Corruption recovery stays as it is, applied to whichever key is being read. Known, accepted cost: an edit made in an older build after v2 exists is ignored when the user goes back to the new build.
+On load: if `routingRules.v2` exists, use it; otherwise decode the legacy key, which is today's format and migrates to rules with no sites. Corruption recovery stays as it is, applied to whichever key is being read. When v2 can't be read, app rules come back from the legacy key, v2 is rewritten from them (so the same broken blob isn't backed up again on every launch), and the Rules tab shows a dismissable notice that the site rules couldn't be read and were kept as a backup. Known, accepted cost: an edit made in an older build after v2 exists is ignored when the user goes back to the new build.
 
 **Encoding.** Write a hand-written `Codable` for v2: decode `siteHosts` with `decodeIfPresent ?? []`, and represent "any app" as `nil` (an absent key). The legacy writer only ever sees rules that have an app and no sites, so it needs no special case.
 
@@ -71,7 +71,7 @@ Sites are normalized **when entered**, and only the normalized host is stored:
 1. Trim whitespace. If it parses as a URL with a scheme, take its host; otherwise strip any `scheme://`, then cut at the first `/`, `?` or `#`.
 2. Drop any port, a leading `*.`, a leading `www.`, and a trailing `.`.
 3. Lowercase it.
-4. Reject an empty result or one without a dot (e.g. `drive`), with an inline message in the editor.
+4. Strip leading dots too (`.google.com` → `google.com`, cookie-domain notation). Reject anything that isn't a well-formed ASCII hostname — at least two labels of letters, digits, `-` or `_`, no empty labels, `-` not at a label's edge — with an inline message in the editor. This refuses inputs like `foo..com`, `<x.com>` or a hand-typed `bücher.de` that would otherwise be stored and never match (an internationalized site works when pasted as a URL, which yields the punycode form links arrive in).
 
 So `https://drive.google.com/drive/u/0/my-drive`, `www.drive.google.com` and `*.drive.google.com` all store as `drive.google.com`. Duplicate hosts within one rule are dropped.
 
@@ -119,9 +119,9 @@ The row stays a sentence, with one new chip (see the Option 1 mockup):
   - Several: the first host plus a "+N" count pill.
   - Clicking it opens a **popover** with:
     - the site list, each with a remove ✕
-    - a text field, "Add a site" (Return adds it, after normalization)
+    - a text field, "Add a site". Return adds it, after normalization; a pasted list separated by commas, semicolons or line breaks adds each site (spaces don't separate — `drive google.com` is a typo, not two sites). Escape cancels: it clears the typed text and closes. Clicking away keeps a valid typed site.
     - a footnote: "Also matches anything under each site."
-  - An invalid entry stays in the field with a short inline error and is not added.
+  - An invalid entry stays in the field with a short inline error and is not added; from a pasted list, only the invalid parts stay.
 - **Invalid row** (any app + any site): the row gets the warning tone, and the hint "Pick an app or add a site — until then this rule does nothing."
 - **Picking "Any app"** on a row that has no sites opens the site popover straight away. That keeps users from creating the invalid row by accident.
 - **"+ Add rule"**: see *Rule uniqueness*. It points the new rule at the default destination, as today.

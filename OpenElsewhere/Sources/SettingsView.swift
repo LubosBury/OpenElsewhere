@@ -287,6 +287,10 @@ struct SettingsView: View {
                 .buttonStyle(OESoftButtonStyle())
             }
 
+            if routingEngine.showsUnreadableSiteRulesNotice {
+                unreadableSiteRulesNotice
+            }
+
             if routingEngine.rules.isEmpty {
                 emptyState
             } else {
@@ -337,7 +341,16 @@ struct SettingsView: View {
                                  ),
                                  isPresented: Binding(
                                     get: { editingSitesRuleID == current.id },
-                                    set: { editingSitesRuleID = $0 ? current.id : nil }
+                                    // Only close if this row still owns the popover: a
+                                    // late close from the previous row mustn't
+                                    // cancel the one that just opened.
+                                    set: { isOpen in
+                                        if isOpen {
+                                            editingSitesRuleID = current.id
+                                        } else if editingSitesRuleID == current.id {
+                                            editingSitesRuleID = nil
+                                        }
+                                    }
                                  ))
                     }
                     HStack(spacing: 8) {
@@ -445,6 +458,28 @@ struct SettingsView: View {
     /// menu closes or a row is inserted, the anchor isn't ready to present yet.
     private func openSites(for id: UUID) {
         DispatchQueue.main.async { editingSitesRuleID = id }
+    }
+
+    /// Shown once saved site rules couldn't be read and only app rules were
+    /// recovered, so they don't just vanish without a word.
+    private var unreadableSiteRulesNotice: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(t.warn)
+            Text("Your site rules couldn't be read, so only app rules were loaded. Add the site rules again — the unreadable copy was kept as a backup.")
+                .font(OEFont.rowSubtitle)
+                .foregroundStyle(t.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button("Dismiss") {
+                withAnimation(OE.springTight) { routingEngine.dismissUnreadableSiteRulesNotice() }
+            }
+            .buttonStyle(OETextButtonStyle(color: t.warn))
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .oeSurface(t.warnSoft, border: t.warnLine, radius: OE.Radius.row)
     }
 
     private var emptyState: some View {
