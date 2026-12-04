@@ -49,7 +49,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let destination = engine.destination(forSourceApp: senderBundleID)
+        let destination = engine.destination(forSourceApp: senderBundleID, url: url)
         Task {
             await BrowserLauncher.open(url,
                                        inBrowser: destination.browserBundleID,

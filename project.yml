@@ -136,6 +136,7 @@ targets:
       - OpenElsewhere/Sources/SiteHost.swift
       - OpenElsewhere/Sources/Models.swift
       - OpenElsewhere/Sources/RuleStore.swift
+      - OpenElsewhere/Sources/RuleResolver.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

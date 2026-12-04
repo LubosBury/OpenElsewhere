@@ -52,8 +52,10 @@ class RoutingEngine: ObservableObject {
         self.rules = store.load()
     }
 
-    func destination(forSourceApp bundleID: String) -> RoutingDestination {
-        if let rule = rules.first(where: { $0.sourceAppBundleID == bundleID }) {
+    /// Where a link from `bundleID` should open — the winning rule by the
+    /// fixed precedence in `RuleResolver`, or the default browser.
+    func destination(forSourceApp bundleID: String, url: URL) -> RoutingDestination {
+        if let rule = RuleResolver.resolve(rules: rules, sourceApp: bundleID, url: url) {
             return RoutingDestination(
                 browserBundleID: rule.targetBrowserBundleID,
                 profileDirectoryName: rule.profileDirectoryName
@@ -65,13 +67,20 @@ class RoutingEngine: ObservableObject {
         )
     }
 
-    func addRule(sourceAppBundleID: String, targetBrowserBundleID: String, profileDirectoryName: String? = nil) {
-        rules.removeAll { $0.sourceAppBundleID == sourceAppBundleID }
-        rules.append(RoutingRule(
-            sourceAppBundleID: sourceAppBundleID,
-            targetBrowserBundleID: targetBrowserBundleID,
-            profileDirectoryName: profileDirectoryName
-        ))
+    /// Appends a rule and returns its id. Never removes anything: one app can
+    /// have several app + site rules, and a duplicate app-only rule is shown
+    /// as shadowed in Settings rather than silently deleted.
+    @discardableResult
+    func addRule(sourceAppBundleID: String?,
+                 siteHosts: [String] = [],
+                 targetBrowserBundleID: String,
+                 profileDirectoryName: String?) -> UUID {
+        let rule = RoutingRule(sourceAppBundleID: sourceAppBundleID,
+                               siteHosts: siteHosts,
+                               targetBrowserBundleID: targetBrowserBundleID,
+                               profileDirectoryName: profileDirectoryName)
+        rules.append(rule)
+        return rule.id
     }
 
     func removeRule(id: UUID) {
