@@ -41,15 +41,24 @@ enum SiteHost {
 
         host = host.lowercased()
         if host.hasPrefix("*.") { host.removeFirst(2) }
+        // ".google.com" is cookie-domain notation for "google.com and below",
+        // which is what every site already means.
+        while host.hasPrefix(".") { host.removeFirst() }
         if host.hasPrefix("www.") { host.removeFirst(4) }
         while host.hasSuffix(".") { host.removeLast() }
 
-        guard !host.isEmpty,
-              host.contains("."),
-              host.rangeOfCharacter(from: .whitespacesAndNewlines) == nil
-        else { return nil }
+        // Only a well-formed hostname can ever equal a link's host; anything
+        // else (stray punctuation, empty labels, a pasted list, non-ASCII
+        // typed by hand) would be stored and then silently never match.
+        guard host.range(of: hostnamePattern, options: .regularExpression) != nil else { return nil }
         return host
     }
+
+    /// ASCII labels of letters, digits, `-` and `_` (not at a label's edges),
+    /// at least two of them. Internationalized names pass only in the
+    /// punycode form links arrive in — pasting a full URL produces it.
+    private static let hostnamePattern =
+        #"^[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?)+$"#
 
     /// The host of a web link, lowercased and without a trailing dot.
     /// `nil` for anything that is not `http`/`https` or has no host — such

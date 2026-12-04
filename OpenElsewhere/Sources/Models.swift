@@ -87,3 +87,18 @@ struct AppInfo: Identifiable, Hashable {
         return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
     }
 }
+
+/// Site edits keyed by rule id, not by position. A SwiftUI binding into the
+/// rules array is positional, so a write that lands after its rule was
+/// deleted (a popover committing on close) would hit whichever rule moved
+/// into that slot — or crash past the end. Keyed by id, it is a no-op.
+extension Array where Element == RoutingRule {
+    func siteHosts(ofRule id: UUID) -> [String] {
+        first { $0.id == id }?.siteHosts ?? []
+    }
+
+    mutating func setSiteHosts(_ hosts: [String], ofRule id: UUID) {
+        guard let index = firstIndex(where: { $0.id == id }) else { return }
+        self[index].siteHosts = hosts
+    }
+}

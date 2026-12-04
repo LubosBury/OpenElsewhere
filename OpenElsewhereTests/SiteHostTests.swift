@@ -14,6 +14,7 @@ final class SiteHostTests: XCTestCase {
             "  Drive.Google.COM  ",
             "drive.google.com:443",
             "drive.google.com.",
+            "drive.google.com\u{200B}",  // invisible trailing character from a paste
         ]
         for input in toDrive {
             XCTAssertEqual(SiteHost.normalize(input), "drive.google.com", "input: \(input)")
@@ -21,6 +22,20 @@ final class SiteHostTests: XCTestCase {
         XCTAssertEqual(SiteHost.normalize("github.com/foo?x=1#y"), "github.com")
         XCTAssertEqual(SiteHost.normalize("http://u:p@docs.google.com/"), "docs.google.com")
         XCTAssertEqual(SiteHost.normalize("192.168.1.10:8080"), "192.168.1.10")
+        // Cookie-domain style "all subdomains" notation.
+        XCTAssertEqual(SiteHost.normalize(".google.com"), "google.com")
+    }
+
+    /// Inputs that look host-like but could never match a link — storing them
+    /// would leave a rule that silently never fires.
+    func test_normalize_rejectsHostsThatCanNeverMatch() {
+        let junk = [
+            ".com", "foo..com", "-.com", "google.com,docs.google.com", "\"drive.google.com\"",
+            "<drive.google.com>", "drive.google.com;", "*.*.google.com", "bücher.de",
+        ]
+        for input in junk {
+            XCTAssertNil(SiteHost.normalize(input), "input: \(input)")
+        }
     }
 
     func test_normalize_rejects() {

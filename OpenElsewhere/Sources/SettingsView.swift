@@ -329,7 +329,12 @@ struct SettingsView: View {
                     }
                     HStack(spacing: 8) {
                         sentenceText("to")
-                        SiteChip(sites: rule.siteHosts,
+                        // Keyed by id, not position: the popover can commit a typed
+                        // site as it closes, possibly after this rule was deleted.
+                        SiteChip(sites: Binding(
+                                    get: { routingEngine.rules.siteHosts(ofRule: current.id) },
+                                    set: { routingEngine.rules.setSiteHosts($0, ofRule: current.id) }
+                                 ),
                                  isPresented: Binding(
                                     get: { editingSitesRuleID == current.id },
                                     set: { editingSitesRuleID = $0 ? current.id : nil }
