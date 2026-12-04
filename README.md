@@ -23,6 +23,7 @@ I use Safari for personal browsing and Arc for work. I wanted the links from Sla
 ## Features
 
 - 🧭 **Per-app routing rules** — pick a source app, pick a target browser.
+- 🌐 **Site rules** — send links to a site (like `drive.google.com`, including everything under it) to a chosen browser, from any app or just one. The most specific rule wins: app + site, then site, then app.
 - 🪟 **Opens in your existing browser window** — new links appear as tabs, not new windows, even for Arc (which normally routes external links through its "Little Arc" popup).
 - 🪪 **Optional browser-profile selection** — for Chromium (Chrome, Brave, Edge, Vivaldi, Opera) and Firefox. Useful for keeping work and personal contexts separated inside the same browser.
 - 📎 **Menu bar + settings window** — no dock icon, quick toggle, full rule editor.
@@ -36,7 +37,7 @@ I use Safari for personal browsing and Arc for work. I wanted the links from Sla
 1. OpenElsewhere registers itself as the macOS default handler for `http` / `https` in its `Info.plist` (`CFBundleURLTypes` + `CFBundleDocumentTypes` with `public.html`, `public.url`).
 2. When any app opens a URL, macOS delivers it to OpenElsewhere as an Apple Event (`kAEGetURL`).
 3. The event carries the **sender's PID** in `keySenderPIDAttr`. We resolve that PID to a bundle identifier via `NSRunningApplication`.
-4. That bundle ID is matched against your rules, and the URL is forwarded to the target browser — using the best launch strategy for that specific browser:
+4. That bundle ID **and the link's site** are matched against your rules, most specific first (app + site → site → app → default), and the URL is forwarded to the target browser — using the best launch strategy for that specific browser:
 
 | Browser family | Launch strategy | Why |
 |---|---|---|
@@ -124,7 +125,7 @@ Switch back to OpenElsewhere and the card disappears. The script only ever runs 
 2. Click the icon → **Settings…**
 3. Click **Make it Default** to register OpenElsewhere as your default link handler. (On the App Store build this button reads **Open System Settings** instead, because sandboxed apps aren't allowed to change the default handler themselves — pick OpenElsewhere under **Default web browser**.) Your old default browser is remembered by macOS and can be restored any time in **System Settings → Desktop & Dock → Default web browser**.
 4. Pick a **Default Browser** — the fallback when no rule matches (usually Safari).
-5. Click **+ Add Rule** to create app-to-browser mappings.
+5. Click **+ Add Rule** to create app-to-browser mappings. Use the **to** chip to limit a rule to sites, or pick **Any app** to send a site's links to one browser whatever app they come from.
 6. Optionally pick a **profile** next to each rule (shown only for browsers that support them).
 
 The first time a rule routes a link into Arc or Dia, macOS will ask:
@@ -139,6 +140,7 @@ Click **OK**. This lets OpenElsewhere tell Arc to open the URL as a new tab in y
 
 - **Profile switching on already-running Arc is not supported.** Arc is strictly single-instance and ignores command-line arguments on subsequent invocations. The URL goes to whichever Arc space is currently active. If you need hard "Slack → Arc Work space" routing, keep the Work space active, or use Chrome for that rule.
 - **Some apps open URLs via helper processes.** When that happens the sender PID resolves to the helper rather than the parent app. The fallback is to use `NSWorkspace.shared.frontmostApplication`, which is correct for most user-initiated clicks.
+- **Links clicked inside a browser stay in that browser.** macOS only hands OpenElsewhere links opened from other apps, so a Drive link clicked in Gmail-in-Safari never reaches it.
 - **macOS 26 (Tahoe) or later** — a deliberate choice. The app compiles cleanly back to macOS 13, but the interface is being designed around Liquid Glass, which has no back-deployment.
 - **The App Store build cannot set itself as your default browser.** Apple doesn't allow sandboxed apps to change default handlers, so it opens System Settings for you instead. The Homebrew build does it in one click.
 - **The App Store build needs a one-time script install for profile routing.** See [Enabling profile routing](#enabling-profile-routing-app-store-build). The sandbox silently discards launch arguments, which is how browsers are told which profile to use.
@@ -152,11 +154,16 @@ Click **OK**. This lets OpenElsewhere tell Arc to open the URL as a new tab in y
 OpenElsewhere/
 ├── project.yml                         # XcodeGen spec — source of truth
 ├── OpenElsewhere.xcodeproj/            # Generated; safe to regenerate any time
+├── OpenElsewhereTests/                 # Unit tests for the routing logic (not hosted)
 └── OpenElsewhere/
     ├── Sources/
     │   ├── OpenElsewhereApp.swift       # @main + MenuBarExtra + Settings window
     │   ├── AppDelegate.swift            # Apple Event → sender PID → route
-    │   ├── RoutingEngine.swift          # Rules + persistence
+    │   ├── RoutingEngine.swift          # Rules + routing entry point
+    │   ├── RuleResolver.swift           # Precedence: app + site → site → app
+    │   ├── RuleStore.swift              # Two-key rule storage (older builds stay safe)
+    │   ├── SiteHost.swift               # Normalize sites, match link hosts
+    │   ├── SiteListPopover.swift        # Sites chip + editor popover
     │   ├── BrowserLauncher.swift        # Per-browser launch strategies
     │   ├── BrowserDiscovery.swift       # Enumerate installed browsers / apps
     │   ├── BrowserProfile.swift         # Discover Chromium + Firefox profiles
@@ -179,7 +186,6 @@ Anytime you edit `project.yml` (adding files, changing settings), run `xcodegen 
 Issues and PRs welcome! A few ideas that would be useful:
 
 - Notarized release builds (requires a paid Apple Developer ID — happy to accept a signing sponsor)
-- URL-pattern rules (e.g. `github.com` links always in Chrome regardless of source)
 - Launch-at-login toggle (via `SMAppService`)
 - Proper handling of Electron-style helper processes (walk up the process tree to the parent app)
 - Icon and design polish

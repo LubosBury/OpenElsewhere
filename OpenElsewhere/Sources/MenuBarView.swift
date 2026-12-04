@@ -85,15 +85,25 @@ struct MenuBarView: View {
     }
 
     private func ruleRow(_ rule: RoutingRule) -> some View {
-        HStack(spacing: 8) {
-            if let icon = DestinationList.appIcon(for: rule.sourceAppBundleID ?? "") {
-                Image(nsImage: icon)
-                    .resizable()
-                    .frame(width: 18, height: 18)
-                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+        // A rule that can't fire (no app and no site, or shadowed by an
+        // earlier app-only rule) is dimmed; Settings explains why.
+        let canFire = !rule.isInert && !RuleResolver.isShadowed(rule, in: routingEngine.rules)
+
+        return HStack(spacing: 8) {
+            if let bundleID = rule.sourceAppBundleID {
+                if let icon = DestinationList.appIcon(for: bundleID) {
+                    Image(nsImage: icon)
+                        .resizable()
+                        .frame(width: 18, height: 18)
+                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                }
+            } else {
+                OEGlobeTile()
             }
-            Text(DestinationList.appName(for: rule.sourceAppBundleID ?? ""))
+            Text(sourceLabel(rule))
                 .foregroundStyle(t.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.middle)
             Text("→")
                 .foregroundStyle(t.textTertiary)
             Text(DestinationList.label(browserBundleID: rule.targetBrowserBundleID,
@@ -112,6 +122,14 @@ struct MenuBarView: View {
         )
         .contentShape(Rectangle())
         .onHover { hoveredRow = $0 ? rule.id.uuidString : nil }
+        .opacity(canFire ? 1 : 0.5)
+    }
+
+    /// "WhatsApp", "WhatsApp · github.com", "Any app · drive.google.com +1".
+    private func sourceLabel(_ rule: RoutingRule) -> String {
+        let app = rule.sourceAppBundleID.map(DestinationList.appName(for:)) ?? "Any app"
+        guard let sites = SiteHost.summary(rule.siteHosts) else { return app }
+        return "\(app) · \(sites)"
     }
 
     private func actionRow(_ title: String,
