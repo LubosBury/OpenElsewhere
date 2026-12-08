@@ -33,6 +33,8 @@ enum ProfileRoutingHelper {
 
     /// `~/Library/Application Scripts/com.openelsewhere.app/`. Readable and
     /// executable by the sandboxed app, writable only by the user.
+    /// The name ends in `.app`, so Finder/LaunchServices treat it as an app
+    /// bundle: reveal it, never `NSWorkspace.open` it.
     static var scriptsDirectory: URL? {
         try? FileManager.default.url(for: .applicationScriptsDirectory,
                                      in: .userDomainMask,

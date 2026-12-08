@@ -107,9 +107,10 @@ The App Store build is sandboxed, and macOS does not let a sandboxed app pass co
 
 Open **Settings** in OpenElsewhere and use the **Enable profile routing** card:
 
-1. Click **Copy Script**.
-2. Click **Open Folder** — Finder opens `~/Library/Application Scripts/com.openelsewhere.app/`.
-3. Save the script there as `open.sh`.
+1. Click **Open Folder**. Finder shows the `com.openelsewhere.app` folder selected, and its path is copied to your clipboard. To get inside it, choose **Go → Go to Folder…** (⇧⌘G) in Finder and paste `~/Library/Application Scripts/com.openelsewhere.app/`. Double-clicking the folder, or opening it any other way, gives a "damaged or incomplete" error or does nothing.
+   *Why: the folder is named after the app's bundle ID, which ends in `.app`, so macOS treats it as an app.*
+2. Click **Copy Script**. Do this after opening the folder, because Open Folder replaces whatever is on the clipboard with the folder path.
+3. Save the script in that folder as `open.sh`.
 4. Make it executable:
    ```bash
    chmod +x ~/Library/Application\ Scripts/com.openelsewhere.app/open.sh

@@ -26,24 +26,34 @@ struct HelperScriptSheet: View {
 
             VStack(alignment: .leading, spacing: 12) {
                 step(1,
-                     title: "Copy the script",
+                     title: "Open the folder",
+                     detail: "Finder shows it selected. Its name ends in .app, so don't double-click it: press ⇧⌘G and paste — the path is on your clipboard. Only you can write there, which is what makes it a safe escape hatch from the sandbox.") {
+                    Button("Open Folder") {
+                        if let dir = ProfileRoutingHelper.scriptsDirectory {
+                            // The folder is named after the bundle ID, which ends
+                            // in ".app", so `NSWorkspace.open` treats it as an app
+                            // ("damaged or incomplete") and `selectFile(nil,
+                            // inFileViewerRootedAtPath:)` refuses it. Reveal it in
+                            // its parent instead and hand over the path for ⇧⌘G.
+                            // This step comes first so the script, copied next,
+                            // is what is left on the clipboard when saving.
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(dir.path, forType: .string)
+                            withAnimation(OE.easeBase) { didCopy = false }
+                            NSWorkspace.shared.activateFileViewerSelecting([dir])
+                        }
+                    }
+                    .buttonStyle(OESoftButtonStyle())
+                }
+
+                step(2,
+                     title: "Copy the script and save it there as \(ProfileRoutingHelper.scriptName)",
                      detail: "It is four lines long and does one thing: run the browser you picked, with the profile flag.") {
                     Button(didCopy ? "Copied" : "Copy Script") {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(ProfileRoutingHelper.scriptSource,
                                                        forType: .string)
                         withAnimation(OE.easeBase) { didCopy = true }
-                    }
-                    .buttonStyle(OESoftButtonStyle())
-                }
-
-                step(2,
-                     title: "Save it as \(ProfileRoutingHelper.scriptName)",
-                     detail: "In the folder that opens. Only you can write there — that restriction is what makes the folder a safe escape hatch from the sandbox.") {
-                    Button("Open Folder") {
-                        if let dir = ProfileRoutingHelper.scriptsDirectory {
-                            NSWorkspace.shared.open(dir)
-                        }
                     }
                     .buttonStyle(OESoftButtonStyle())
                 }
