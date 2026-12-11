@@ -94,9 +94,9 @@ On launch, once (flag `didMigrateFromSandboxContainer`): if the standard default
 The owner's decision: **build, sign and notarize locally on the Mac**. GitHub is used only for the tag and to host the release assets. **No signing secrets in GitHub, no CI build.**
 
 - Delete `.github/workflows/release.yml`.
-- `scripts/build-dmg.sh`: notarize with a **notarytool keychain profile** instead of API-key env vars: `xcrun notarytool submit "$DMG" --keychain-profile "${NOTARY_PROFILE:-openelsewhere-notary}" --wait`. Notarization becomes the default; `NOTARIZE=0` skips it for quick local tests. Keep the existing codesign / hardened-runtime / Developer ID checks, staple, and `stapler validate`, then add `spctl -a -t open --context context:primary-signature -v "$DMG"`.
+- `scripts/build-dmg.sh`: notarize with a **notarytool keychain profile** instead of API-key env vars: `xcrun notarytool submit "$DMG" --keychain-profile "${NOTARY_PROFILE:-purser-notary}" --wait`. Notarization becomes the default; `NOTARIZE=0` skips it for quick local tests. Keep the existing codesign / hardened-runtime / Developer ID checks, staple, and `stapler validate`, then add `spctl -a -t open --context context:primary-signature -v "$DMG"`.
 - **Signing team is pinned.** The owner's Mac is signed into two Apple teams. Only the personal team `78QQBJB52G` (already `DEVELOPMENT_TEAM` in `project.yml`) may sign. Never the other team (MobileSoft). `build-dmg.sh` and `release.sh` define `TEAM_ID="${TEAM_ID:-78QQBJB52G}"`, pass `DEVELOPMENT_TEAM="$TEAM_ID"` and `CODE_SIGN_IDENTITY="Developer ID Application"` explicitly to `xcodebuild`, and after archiving **fail** unless `codesign -dv` reports `TeamIdentifier=$TEAM_ID` and the `Authority=Developer ID Application: … ($TEAM_ID)` line. Preflight also fails if `security find-identity -v -p codesigning` has no `Developer ID Application` identity ending in `($TEAM_ID)`.
-- The notary keychain profile name is fixed: **`openelsewhere-notary`** (the owner creates it with that name). Default `NOTARY_PROFILE` to it.
+- Notary keychain profile: the owner **already has** one named **`purser-notary`** (same team `78QQBJB52G`, shared with another app). Default `NOTARY_PROFILE` to `purser-notary`, overridable via env. Don't create a new profile.
 - New `scripts/release.sh <version>`, the one command for a release:
   1. Preflight: on `main`, clean working tree, up to date with `origin/main`, tag `v<version>` doesn't exist yet, `gh auth status` ok, Developer ID identity present, notary profile works (`xcrun notarytool history --keychain-profile … >/dev/null`).
   2. `scripts/build-dmg.sh <version>` (build = `git rev-list --count HEAD`).
@@ -106,7 +106,7 @@ The owner's decision: **build, sign and notarize locally on the Mac**. GitHub is
   6. Print the SHA256 for the optional Homebrew cask bump.
   If any step after the tag push fails, print the exact command to resume, and don't delete the tag automatically.
 - Both assets are required: the landing page links to `https://github.com/LubosBury/OpenElsewhere/releases/latest/download/OpenElsewhere.dmg`, so that URL must keep working forever.
-- `RELEASING.md`: rewrite around `scripts/release.sh`. Include the one-time setup: Developer ID Application certificate in the login keychain, `xcrun notarytool store-credentials openelsewhere-notary --apple-id <id> --team-id 78QQBJB52G` (app-specific password) **or** `--key/--key-id/--issuer` with an App Store Connect API key, `brew install xcodegen create-dmg gh`, `gh auth login`.
+- `RELEASING.md`: rewrite around `scripts/release.sh`. Prerequisites: the Developer ID Application certificate (team `78QQBJB52G`) and the `purser-notary` notarytool profile **already exist** on the owner's Mac. Document how to recreate them on a new Mac (`xcrun notarytool store-credentials <name> --apple-id <id> --team-id 78QQBJB52G`, then set `NOTARY_PROFILE`). Remaining setup: `brew install xcodegen create-dmg gh`, `gh auth login`.
 
 ## 4. Acceptance criteria
 

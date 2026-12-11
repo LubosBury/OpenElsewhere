@@ -90,7 +90,7 @@ B a C jsou na sobě nezávislé. Doporučené pořadí: A → (B ∥ C).
 
 ## 6. Co musíš udělat ty (mimo kód)
 
-- Jednorázově na Macu: Developer ID Application certifikát v klíčence a `xcrun notarytool store-credentials openelsewhere-notary` (postup je v A6). Build, podpis i notarizace běží lokálně, GitHub slouží jen pro tag a release. Do GitHubu nejdou žádné secrets.
+- Developer ID certifikát i notarizační profil `purser-notary` (tým 78QQBJB52G) už na Macu máš, nic dalšího se nezakládá. Zbývá jen `brew install xcodegen create-dmg gh` a `gh auth login`. Build, podpis i notarizace běží lokálně, GitHub slouží jen pro tag a release. Do GitHubu nejdou žádné secrets.
 - Před C: vygenerovat Sparkle EdDSA klíč (`generate_keys`), privátní klíč zůstane v klíčence, **zálohovat offline**. Jeho ztráta = konec autoupdatů.
 - App Store verzi odinstalovat a v App Store Connect ji nepublikovat (nebo stáhnout z prodeje, pokud tam je).
 - Volitelně: vlastní doména pro landing page (jinak `lubosbury.github.io/OpenElsewhere`).
