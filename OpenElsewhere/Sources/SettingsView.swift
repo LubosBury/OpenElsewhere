@@ -18,6 +18,9 @@ struct SettingsView: View {
     @State private var allApps: [AppInfo] = []
     @State private var destinations: [Destination] = []
     @State private var isHandlingLinks = false
+    @State private var isSafariInstalled = SafariAccessibility.isSafariInstalled
+    @State private var isSafariRunning = SafariAccessibility.isSafariRunning
+    @State private var hasCachedSafariProfiles = !SafariAccessibility.cachedProfiles().isEmpty
     @State private var accessibilityTrusted = SafariAccessibility.isTrusted
     @State private var launchAtLogin = false
     /// The rule whose site popover is open, if any. Lifted here so adding a
@@ -27,6 +30,8 @@ struct SettingsView: View {
     /// Set by `BrowserLauncher` when macOS returns `errAEEventNotPermitted`
     /// from an AppleScript event, so the prompt appears without a reopen.
     @AppStorage(BrowserLauncher.automationDeniedDefaultsKey) private var automationPermissionDenied = false
+    /// Remembers dismissal of the optional Safari Accessibility setup strip.
+    @AppStorage(SetupTask.accessibilityDismissedDefaultsKey) private var accessibilityPromptDismissed = false
 
     @Environment(\.colorScheme) private var scheme
     private var t: OETheme { OETheme.resolve(scheme) }
@@ -45,8 +50,11 @@ struct SettingsView: View {
     private var conditions: SetupConditions {
         SetupConditions(isHandlingLinks: isHandlingLinks,
                         automationPermissionDenied: automationPermissionDenied,
+                        isSafariInstalled: isSafariInstalled,
                         usesSafariProfiles: usesSafariProfiles,
+                        hasCachedSafariProfiles: hasCachedSafariProfiles,
                         accessibilityTrusted: accessibilityTrusted,
+                        accessibilityPromptDismissed: accessibilityPromptDismissed,
                         hasRules: !routingEngine.rules.isEmpty)
     }
 
@@ -112,7 +120,7 @@ struct SettingsView: View {
             // SwiftUI view update.
             Task { @MainActor in
                 checkIfDefault()
-                accessibilityTrusted = SafariAccessibility.isTrusted
+                refreshSafariState()
                 refreshDestinations()
                 launchAtLogin = LaunchAtLogin.isEnabled
             }
@@ -193,7 +201,8 @@ struct SettingsView: View {
     /// tells the user how much is left so a queue of three does not feel
     /// endless when only one is visible.
     private func setupStrip(_ task: SetupTask) -> some View {
-        let tone = task.tone
+        let tone = task.tone(usesSafariProfiles: usesSafariProfiles)
+        let isDismissible = task == .accessibility && !usesSafariProfiles
         return HStack(spacing: 14) {
             Image(systemName: task.symbol)
                 .font(.system(size: 15))
@@ -205,7 +214,7 @@ struct SettingsView: View {
                 Text(task.stripTitle(usesSafariProfiles: usesSafariProfiles))
                     .font(OEFont.bannerTitle)
                     .foregroundStyle(t.textPrimary)
-                Text(task.stripBody)
+                Text(task.stripBody(usesSafariProfiles: usesSafariProfiles))
                     .font(OEFont.bannerBody)
                     .foregroundStyle(t.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -214,13 +223,24 @@ struct SettingsView: View {
             Spacer(minLength: 8)
 
             VStack(alignment: .trailing, spacing: 5) {
-                Button(task.stripCTA) { resolve(task) }
-                    .buttonStyle(OEFilledButtonStyle(tone: tone))
-                    .fixedSize()
+                HStack(spacing: 6) {
+                    if isDismissible {
+                        Button("Dismiss") {
+                            withAnimation(OE.spring) {
+                                accessibilityPromptDismissed = true
+                            }
+                        }
+                        .buttonStyle(OETextButtonStyle())
+                    }
+
+                    Button(task.stripCTA) { resolve(task) }
+                        .buttonStyle(OEFilledButtonStyle(tone: tone))
+                        .fixedSize()
+                }
 
                 Text(setupQueue.count > 1
                      ? "\(setupQueue.count - 1) more after this"
-                     : "Last step")
+                     : (isDismissible ? "Optional" : "Last step"))
                     .font(OEFont.hint)
                     .foregroundStyle(t.textTertiary)
             }
@@ -609,6 +629,21 @@ struct SettingsView: View {
                     OEMenuRowLabel(name: destination.label,
                                    icon: destination.profileDirectoryName == nil ? destination.icon : nil)
                 }
+
+                if destination.browserBundleID == SafariAccessibility.safariBundleID,
+                   destination.profileDirectoryName == nil,
+                   !hasCachedSafariProfiles {
+                    if !accessibilityTrusted {
+                        Button {
+                            SystemSettings.openAccessibility()
+                        } label: {
+                            Label("Safari profiles: allow Accessibility", systemImage: "accessibility")
+                        }
+                    } else if !isSafariRunning {
+                        Button("Open Safari once to load its profiles") {}
+                            .disabled(true)
+                    }
+                }
             }
         }
     }
@@ -618,10 +653,16 @@ struct SettingsView: View {
     private func loadData() {
         browsers = BrowserDiscovery.shared.installedBrowsers()
         allApps = BrowserDiscovery.shared.installedApps()
-        accessibilityTrusted = SafariAccessibility.isTrusted
+        refreshSafariState()
         refreshDestinations()
         checkIfDefault()
         launchAtLogin = LaunchAtLogin.isEnabled
+    }
+
+    private func refreshSafariState() {
+        isSafariInstalled = SafariAccessibility.isSafariInstalled
+        isSafariRunning = SafariAccessibility.isSafariRunning
+        accessibilityTrusted = SafariAccessibility.isTrusted
     }
 
     private func refreshDestinations() {
@@ -631,6 +672,7 @@ struct SettingsView: View {
         destinations = DestinationList.build(browsers: browsers) {
             ProfileDiscovery.profiles(forBrowser: $0)
         }
+        hasCachedSafariProfiles = !SafariAccessibility.cachedProfiles().isEmpty
     }
 
     private func consumePendingRoute() {

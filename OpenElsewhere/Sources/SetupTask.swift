@@ -24,12 +24,21 @@ enum SetupTask: String, Identifiable, CaseIterable {
 struct SetupConditions {
     var isHandlingLinks: Bool
     var automationPermissionDenied: Bool
+    var isSafariInstalled: Bool
     var usesSafariProfiles: Bool
+    var hasCachedSafariProfiles: Bool
     var accessibilityTrusted: Bool
+    var accessibilityPromptDismissed: Bool
     var hasRules: Bool
 }
 
 extension SetupTask {
+
+    /// UserDefaults key remembering that the user dismissed the optional
+    /// Safari Accessibility setup strip in Settings (when no rule targets a
+    /// Safari profile yet). Dismissing the strip never hides the entry point
+    /// under Safari in the destination picker.
+    static let accessibilityDismissedDefaultsKey = "accessibilitySetupDismissed"
 
     // MARK: Queues
 
@@ -39,7 +48,14 @@ extension SetupTask {
         var queue: [SetupTask] = []
         if !c.isHandlingLinks { queue.append(.defaultBrowser) }
         if c.automationPermissionDenied { queue.append(.automation) }
-        if c.usesSafariProfiles && !c.accessibilityTrusted { queue.append(.accessibility) }
+        let needsAccessibilityForRules = c.usesSafariProfiles && !c.accessibilityTrusted
+        let offersOptionalAccessibility = c.isSafariInstalled
+            && !c.accessibilityTrusted
+            && !c.hasCachedSafariProfiles
+            && !c.accessibilityPromptDismissed
+        if needsAccessibilityForRules || offersOptionalAccessibility {
+            queue.append(.accessibility)
+        }
         return queue
     }
 
@@ -59,7 +75,7 @@ extension SetupTask {
         if !BrowserLauncher.installedScriptedBrowserNames(includeSafari: true).isEmpty {
             steps.append(.automation)
         }
-        if !c.accessibilityTrusted {
+        if c.isSafariInstalled && !c.accessibilityTrusted {
             steps.append(.accessibility)
         }
         if !c.hasRules { steps.append(.firstRule) }
@@ -78,15 +94,14 @@ extension SetupTask {
         }
     }
 
-    static var scriptedBrowserPhrase: String {
-        let hasSafariProfiles = !SafariAccessibility.cachedProfiles().isEmpty
-        return scriptedBrowserPhrase(includeSafari: hasSafariProfiles)
-    }
-
     // MARK: Presentation
 
-    var tone: OETone {
-        (self == .automation || self == .accessibility) ? .warn : .accent
+    func tone(usesSafariProfiles: Bool) -> OETone {
+        switch self {
+        case .automation: .warn
+        case .accessibility: usesSafariProfiles ? .warn : .accent
+        case .defaultBrowser, .firstRule: .accent
+        }
     }
 
     var symbol: String {
@@ -109,14 +124,16 @@ extension SetupTask {
         }
     }
 
-    var stripBody: String {
+    func stripBody(usesSafariProfiles: Bool) -> String {
         switch self {
         case .defaultBrowser:
             "Set it as your default link handler so other apps send URLs through it."
         case .automation:
             "Without automation permission, links open in a fallback window instead of the right tab or Safari profile."
         case .accessibility:
-            "OpenElsewhere uses Accessibility to read and pick your profile from Safari's File menu. Without it, Safari links open in the default profile."
+            usesSafariProfiles
+                ? "OpenElsewhere uses Accessibility to open new profile windows from Safari's File menu. Without it, links fall back to Safari's default profile unless that profile already has a window open."
+                : "Optional. Allow Accessibility so OpenElsewhere can discover your Safari profiles and open links in them."
         case .firstRule:
             "Pick one app to route differently. You can change it any time."
         }

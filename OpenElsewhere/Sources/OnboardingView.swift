@@ -246,8 +246,11 @@ struct OnboardingView: View {
             }
         return SetupConditions(isHandlingLinks: DefaultBrowser.isHandlingLinks,
                                automationPermissionDenied: automationPermissionDenied,
+                               isSafariInstalled: SafariAccessibility.isSafariInstalled,
                                usesSafariProfiles: usesSafariProfiles,
+                               hasCachedSafariProfiles: !SafariAccessibility.cachedProfiles().isEmpty,
                                accessibilityTrusted: SafariAccessibility.isTrusted,
+                               accessibilityPromptDismissed: UserDefaults.standard.bool(forKey: SetupTask.accessibilityDismissedDefaultsKey),
                                hasRules: !routingEngine.rules.isEmpty)
     }
 }

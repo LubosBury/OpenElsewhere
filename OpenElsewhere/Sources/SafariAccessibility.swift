@@ -17,6 +17,10 @@ enum SafariAccessibility {
         AXIsProcessTrusted()
     }
 
+    static var isSafariInstalled: Bool {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: safariBundleID) != nil
+    }
+
     static var isSafariRunning: Bool {
         runningSafariApplication != nil
     }
