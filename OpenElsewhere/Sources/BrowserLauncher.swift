@@ -68,8 +68,7 @@ enum BrowserLauncher {
         var names = knownScriptingNames.compactMap { bundleID, name in
             NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil ? name : nil
         }
-        if includeSafari,
-           NSWorkspace.shared.urlForApplication(withBundleIdentifier: SafariAccessibility.safariBundleID) != nil {
+        if includeSafari, SafariAccessibility.isSafariInstalled {
             names.append(safariScriptingName)
         }
         return Array(Set(names)).sorted()
@@ -278,15 +277,21 @@ enum BrowserLauncher {
     /// scripting of `File › New Window › New <Profile> Window`.
     ///
     /// Edge cases handled:
-    /// - **Safari closed**: launches Safari and polls up to 5 s for its AX File menu.
+    /// - **Existing window without Accessibility**: Step 1 runs via AppleScript
+    ///   before checking `AXIsProcessTrusted()`, so reusing an already-open
+    ///   profile window only requires Automation permission.
+    /// - **Safari closed**: launches Safari and polls up to 5 s for its AX File
+    ///   menu, then re-checks existing windows in case Safari restored one for
+    ///   `profileName`.
     /// - **Safari in another Space or full screen**: `every window` enumerates windows
     ///   across Spaces; `set index to 1` is wrapped in `try` so full-screen windows
     ///   never abort after creating the tab, and `activate` switches to Safari.
-    /// - **Private window frontmost / page title starting with `"<Profile> — "`**:
-    ///   existing-window matching verifies `windowName != currentTabName` (Private
-    ///   windows carry no profile prefix, so their window title equals their tab
-    ///   title). New-window creation tracks Safari window IDs before/after AX press
-    ///   and targets the newly created window by ID rather than assuming `front window`.
+    /// - **Private window frontmost / page title starting with `"<Profile> — "` or
+    ///   empty tab title (`windowTitle == profileName`)**: existing-window matching
+    ///   fetches window IDs, names, and current tab titles from AppleScript and
+    ///   matches in Swift via `SafariProfileParser.windowTitleMatchesProfile`.
+    ///   New-window creation tracks Safari window IDs before/after AX press and
+    ///   targets the newly created window by ID rather than assuming `front window`.
     /// - **Localized menus (e.g. Czech/English)**: File menu is located by position
     ///   and profile names are matched via `SafariProfileParser`.
     ///
@@ -295,8 +300,24 @@ enum BrowserLauncher {
     private static func launchSafariWithProfile(url: URL,
                                                 appURL: URL,
                                                 profileName: String) async -> Bool {
+        // Step 1: If Safari is already running, try reusing an existing window
+        // belonging to `profileName` via AppleScript first. Reusing an existing
+        // window only needs Automation permission, not Accessibility.
+        if SafariAccessibility.isSafariRunning {
+            switch openTabInExistingSafariProfileWindow(url: url, profileName: profileName) {
+            case .opened:
+                return true
+            case .error:
+                return false
+            case .notFound:
+                break
+            }
+        }
+
+        // Creating a new profile window (or waiting for Safari's AX File menu
+        // after a cold launch) requires Accessibility permission.
         guard SafariAccessibility.isTrusted else {
-            print("OpenElsewhere: Safari profile '\(profileName)' requires Accessibility permission; falling back to default profile.")
+            print("OpenElsewhere: Safari profile '\(profileName)' requires Accessibility permission to open a new profile window; falling back to default profile.")
             return false
         }
 
@@ -323,16 +344,16 @@ enum BrowserLauncher {
                 print("OpenElsewhere: Safari launched but AX File menu did not become ready within 5 s; falling back.")
                 return false
             }
-        }
 
-        // Step 1: reuse an existing window belonging to `profileName` if one exists.
-        switch openTabInExistingSafariProfileWindow(url: url, profileName: profileName) {
-        case .opened:
-            return true
-        case .error:
-            return false
-        case .notFound:
-            break
+            // Safari may have restored a window for `profileName` on launch.
+            switch openTabInExistingSafariProfileWindow(url: url, profileName: profileName) {
+            case .opened:
+                return true
+            case .error:
+                return false
+            case .notFound:
+                break
+            }
         }
 
         // Step 2: no existing window for this profile — snapshot window IDs,
@@ -385,56 +406,105 @@ enum BrowserLauncher {
         return true
     }
 
+    private struct SafariWindowInfo {
+        let id: Int
+        let name: String
+        let currentTabName: String
+    }
+
     private enum ExistingSafariWindowResult {
         case opened
         case notFound
         case error
     }
 
-    private static func openTabInExistingSafariProfileWindow(url: URL,
-                                                             profileName: String) -> ExistingSafariWindowResult {
-        let escapedPrefix = sanitizeForAppleScriptLiteral(profileName + SafariProfileParser.windowTitleSeparator)
-        let escapedURL = sanitizeForAppleScriptLiteral(url.absoluteString)
-
+    private static func fetchSafariWindows() -> [SafariWindowInfo]? {
         let source = """
         tell application "\(safariScriptingName)"
-            set matchedWindow to missing value
-            considering case
-                repeat with w in every window
-                    try
-                        if (exists current tab of w) then
+            set windowInfos to {}
+            repeat with w in every window
+                try
+                    if (exists current tab of w) then
+                        set wID to id of w
+                        set wName to ""
+                        try
                             set wName to name of w
-                            set tName to ""
-                            try
-                                set tName to name of current tab of w
-                            end try
-                            if wName starts with "\(escapedPrefix)" and wName is not equal to tName then
-                                set matchedWindow to w
-                                exit repeat
-                            end if
-                        end if
-                    end try
-                end repeat
-            end considering
-            if matchedWindow is not missing value then
-                tell matchedWindow
-                    set newTab to (make new tab with properties {URL:"\(escapedURL)"})
-                    set current tab to newTab
-                    try
-                        set index to 1
-                    end try
-                end tell
-                activate
-                return true
-            end if
-            return false
+                            if wName is missing value then set wName to ""
+                        end try
+                        set tName to ""
+                        try
+                            set tName to name of current tab of w
+                            if tName is missing value then set tName to ""
+                        end try
+                        set end of windowInfos to {wID, wName, tName}
+                    end if
+                end try
+            end repeat
+            return windowInfos
         end tell
         """
 
-        guard let result = runAppleScript(source, targetName: safariScriptingName) else {
+        guard let descriptor = runAppleScript(source, targetName: safariScriptingName) else {
+            return nil
+        }
+
+        guard descriptor.descriptorType == typeAEList else {
+            return []
+        }
+
+        var windows: [SafariWindowInfo] = []
+        let count = descriptor.numberOfItems
+        if count > 0 {
+            for index in 1...count {
+                guard let entry = descriptor.atIndex(index),
+                      entry.descriptorType == typeAEList,
+                      entry.numberOfItems >= 3,
+                      let idItem = entry.atIndex(1),
+                      let windowID = integerValue(from: idItem) else {
+                    continue
+                }
+                let windowName = entry.atIndex(2)?.stringValue ?? ""
+                let tabName = entry.atIndex(3)?.stringValue ?? ""
+                windows.append(SafariWindowInfo(id: windowID,
+                                                name: windowName,
+                                                currentTabName: tabName))
+            }
+        }
+        return windows
+    }
+
+    private static func openTabInExistingSafariProfileWindow(url: URL,
+                                                             profileName: String) -> ExistingSafariWindowResult {
+        guard let windows = fetchSafariWindows() else {
             return .error
         }
-        return result.booleanValue ? .opened : .notFound
+
+        guard let matched = windows.first(where: {
+            SafariProfileParser.windowTitleMatchesProfile(windowTitle: $0.name,
+                                                          currentTabTitle: $0.currentTabName,
+                                                          profileName: profileName)
+        }) else {
+            return .notFound
+        }
+
+        let escapedURL = sanitizeForAppleScriptLiteral(url.absoluteString)
+        let addTabSource = """
+        tell application "\(safariScriptingName)"
+            tell window id \(matched.id)
+                set newTab to (make new tab with properties {URL:"\(escapedURL)"})
+                set current tab to newTab
+                try
+                    set index to 1
+                end try
+            end tell
+            activate
+        end tell
+        """
+
+        guard runAppleScript(addTabSource, targetName: safariScriptingName) != nil else {
+            return .error
+        }
+        return .opened
     }
 
     private static func fetchSafariWindowIDs() -> Set<Int>? {
@@ -452,14 +522,32 @@ enum BrowserLauncher {
             let count = descriptor.numberOfItems
             if count > 0 {
                 for index in 1...count {
-                    if let item = descriptor.atIndex(index) {
-                        ids.insert(Int(item.int32Value))
+                    if let item = descriptor.atIndex(index),
+                       let id = integerValue(from: item) {
+                        ids.insert(id)
                     }
                 }
             }
-        } else {
-            ids.insert(Int(descriptor.int32Value))
+        } else if let id = integerValue(from: descriptor) {
+            ids.insert(id)
         }
         return ids
+    }
+
+    /// Extracts an integer from an AppleScript descriptor, returning `nil` for
+    /// null, `missing value` (`typeType`), or non-numeric descriptors instead of
+    /// silently yielding `0`.
+    private static func integerValue(from descriptor: NSAppleEventDescriptor) -> Int? {
+        guard descriptor.descriptorType != typeNull,
+              descriptor.descriptorType != typeType else {
+            return nil
+        }
+        if descriptor.descriptorType == typeSInt32 {
+            return Int(descriptor.int32Value)
+        }
+        guard let coerced = descriptor.coerce(toDescriptorType: typeSInt32) else {
+            return nil
+        }
+        return Int(coerced.int32Value)
     }
 }

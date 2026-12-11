@@ -107,16 +107,22 @@ enum SafariProfileParser {
     /// `currentTabTitle` belongs to `profileName`.
     ///
     /// Safari prefixes every profiled window's title with `"<Profile> — "`
-    /// (U+2014 em dash). Comparing against `currentTabTitle` eliminates a false
-    /// positive where a Private Browsing window (which has no profile prefix)
-    /// happens to be displaying a web page whose title starts with `"<Profile> — "`:
-    /// in that case `windowTitle == currentTabTitle`.
+    /// (U+2014 em dash), or shows just `"<Profile>"` when the active tab has an
+    /// empty title. Comparing against `currentTabTitle` eliminates false
+    /// positives where a Private Browsing window (which has no profile prefix)
+    /// happens to be displaying a web page titled `"<Profile>"` or starting
+    /// with `"<Profile> — "`: in those cases `windowTitle == currentTabTitle`.
     static func windowTitleMatchesProfile(windowTitle: String,
                                           currentTabTitle: String?,
                                           profileName: String) -> Bool {
+        guard !profileName.isEmpty else { return false }
+        let tabTitle = currentTabTitle ?? ""
+        if windowTitle == profileName {
+            return tabTitle.isEmpty
+        }
         let prefix = profileName + windowTitleSeparator
         guard windowTitle.hasPrefix(prefix) else { return false }
-        if let tabTitle = currentTabTitle, !tabTitle.isEmpty, windowTitle == tabTitle {
+        if !tabTitle.isEmpty, windowTitle == tabTitle {
             return false
         }
         return true

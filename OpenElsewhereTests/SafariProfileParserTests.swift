@@ -115,4 +115,42 @@ final class SafariProfileParserTests: XCTestCase {
             profileName: "Work"
         ))
     }
+
+    func test_windowTitleMatchesProfile_emptyTabTitle() {
+        // Profile window whose active tab has an empty or missing title
+        XCTAssertTrue(SafariProfileParser.windowTitleMatchesProfile(
+            windowTitle: "Work",
+            currentTabTitle: "",
+            profileName: "Work"
+        ))
+        XCTAssertTrue(SafariProfileParser.windowTitleMatchesProfile(
+            windowTitle: "Work",
+            currentTabTitle: nil,
+            profileName: "Work"
+        ))
+        // Profile window displaying a page whose title equals the profile name
+        XCTAssertTrue(SafariProfileParser.windowTitleMatchesProfile(
+            windowTitle: "Work — Work",
+            currentTabTitle: "Work",
+            profileName: "Work"
+        ))
+        // Private window displaying a page whose title happens to be "Work"
+        XCTAssertFalse(SafariProfileParser.windowTitleMatchesProfile(
+            windowTitle: "Work",
+            currentTabTitle: "Work",
+            profileName: "Work"
+        ))
+        // Window title equals profile name but tab has a different non-empty title
+        XCTAssertFalse(SafariProfileParser.windowTitleMatchesProfile(
+            windowTitle: "Work",
+            currentTabTitle: "Other",
+            profileName: "Work"
+        ))
+        // Empty profile name never matches
+        XCTAssertFalse(SafariProfileParser.windowTitleMatchesProfile(
+            windowTitle: "",
+            currentTabTitle: "",
+            profileName: ""
+        ))
+    }
 }
