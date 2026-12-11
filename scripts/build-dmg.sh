@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Build a Developer ID-signed release DMG of OpenElsewhere.
 #
-# Usage: scripts/build-dmg.sh <version>
+# Usage: scripts/build-dmg.sh <version> [build]
 # Example: scripts/build-dmg.sh 1.0.0
+#          scripts/build-dmg.sh 1.1.0 42
 #
 # Environment:
 #   NOTARIZE=1        Submit to Apple's notary service and staple the ticket.
@@ -17,9 +18,11 @@ set -euo pipefail
 
 VERSION="${1:-}"
 if [[ -z "${VERSION}" ]]; then
-  echo "Usage: $0 <version>" >&2
+  echo "Usage: $0 <version> [build]" >&2
   exit 2
 fi
+
+BUILD_NUMBER="${2:-$(git rev-list --count HEAD)}"
 
 SCHEME="OpenElsewhere"
 BUILD_DIR="build"
@@ -42,13 +45,15 @@ done
 echo "==> Regenerating Xcode project from project.yml"
 xcodegen generate
 
-echo "==> Archiving ${SCHEME} (Release, Developer ID signed)"
+echo "==> Archiving ${SCHEME} ${VERSION} (${BUILD_NUMBER}) (Release, Developer ID signed)"
 rm -rf "${ARCHIVE_PATH}"
 xcodebuild \
   -project "${SCHEME}.xcodeproj" \
   -scheme "${SCHEME}" \
   -configuration Release \
   -archivePath "${ARCHIVE_PATH}" \
+  MARKETING_VERSION="${VERSION}" \
+  CURRENT_PROJECT_VERSION="${BUILD_NUMBER}" \
   archive
 
 echo "==> Exporting .app from archive"
@@ -57,6 +62,18 @@ mkdir -p "${EXPORT_DIR}"
 cp -R "${ARCHIVE_PATH}/Products/Applications/${SCHEME}.app" "${EXPORT_DIR}/"
 
 APP_PATH="${EXPORT_DIR}/${SCHEME}.app"
+
+BUILT_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "${APP_PATH}/Contents/Info.plist")"
+BUILT_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "${APP_PATH}/Contents/Info.plist")"
+if [[ "${BUILT_VERSION}" != "${VERSION}" ]]; then
+  echo "FAIL: built app CFBundleShortVersionString is '${BUILT_VERSION}', expected '${VERSION}'." >&2
+  exit 1
+fi
+if [[ "${BUILT_BUILD}" != "${BUILD_NUMBER}" ]]; then
+  echo "FAIL: built app CFBundleVersion is '${BUILT_BUILD}', expected '${BUILD_NUMBER}'." >&2
+  exit 1
+fi
+echo "    version ${BUILT_VERSION} (${BUILT_BUILD}) confirmed"
 
 echo "==> Verifying the signature and hardened runtime"
 codesign --verify --deep --strict --verbose=2 "${APP_PATH}"
