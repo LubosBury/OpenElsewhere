@@ -106,6 +106,7 @@ targets:
     platform: macOS
     sources:
       - OpenElsewhereTests
+      - OpenElsewhere/Sources/AppPickerModel.swift
       - OpenElsewhere/Sources/SiteHost.swift
       - OpenElsewhere/Sources/Models.swift
       - OpenElsewhere/Sources/RuleStore.swift

@@ -26,6 +26,8 @@ struct SettingsView: View {
     /// The rule whose site popover is open, if any. Lifted here so adding a
     /// rule or picking "Any app" can open it for the user.
     @State private var editingSitesRuleID: UUID?
+    /// The rule whose app picker popover is open, if any.
+    @State private var editingAppRuleID: UUID?
 
     /// Set by `BrowserLauncher` when macOS returns `errAEEventNotPermitted`
     /// from an AppleScript event, so the prompt appears without a reopen.
@@ -320,7 +322,7 @@ struct SettingsView: View {
                     HStack(spacing: 8) {
                         ruleIcon(current)
                         sentenceText("Links from")
-                        appMenu(rule)
+                        appPicker(rule)
                     }
                     HStack(spacing: 8) {
                         sentenceText("to")
@@ -389,36 +391,61 @@ struct SettingsView: View {
             .fixedSize()
     }
 
-    private func appMenu(_ rule: Binding<RoutingRule>) -> some View {
+    private func appPicker(_ rule: Binding<RoutingRule>) -> some View {
         let current = rule.wrappedValue
-        return OEChipMenu(title: current.sourceAppBundleID.map(DestinationList.appName(for:)) ?? "Any app",
-                          maxTitleWidth: 130) {
-            Button {
-                rule.wrappedValue.sourceAppBundleID = nil
-                if rule.wrappedValue.siteHosts.isEmpty { openSites(for: current.id) }
-            } label: {
-                Label("Any app", systemImage: "globe")
-            }
-            Divider()
-            ForEach(allApps) { app in
-                // A second app-only rule for an app would never fire, so
-                // don't offer it. App + site rules are free to share an app.
-                let taken = current.siteHosts.isEmpty
-                    && hasOtherAppOnlyRule(for: app.bundleID, except: current.id)
-                Button {
-                    rule.wrappedValue.sourceAppBundleID = app.bundleID
-                } label: {
-                    OEMenuRowLabel(name: taken ? "\(app.name) — has a rule" : app.name, icon: app.icon)
+        let title = current.sourceAppBundleID.map(appDisplayName(for:)) ?? "Any app"
+        return AppChip(
+            title: title,
+            selectedBundleID: current.sourceAppBundleID,
+            apps: allApps,
+            takenBundleIDs: takenAppBundleIDs(for: current),
+            isPresented: Binding(
+                get: { editingAppRuleID == current.id },
+                set: { isOpen in
+                    if isOpen {
+                        editingAppRuleID = current.id
+                    } else if editingAppRuleID == current.id {
+                        editingAppRuleID = nil
+                    }
                 }
-                .disabled(taken)
+            ),
+            onSelectAnyApp: {
+                if let index = routingEngine.rules.firstIndex(where: { $0.id == current.id }) {
+                    routingEngine.rules[index].sourceAppBundleID = nil
+                    if routingEngine.rules[index].siteHosts.isEmpty {
+                        openSites(for: current.id)
+                    }
+                }
+            },
+            onSelectApp: { bundleID in
+                if let index = routingEngine.rules.firstIndex(where: { $0.id == current.id }) {
+                    routingEngine.rules[index].sourceAppBundleID = bundleID
+                }
+            },
+            onChooseOtherApp: {
+                AppChip.chooseAppBundle { chosen in
+                    if !allApps.contains(where: { $0.bundleID == chosen.bundleID }) {
+                        allApps.append(chosen)
+                        allApps.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+                    }
+                    if let index = routingEngine.rules.firstIndex(where: { $0.id == current.id }) {
+                        routingEngine.rules[index].sourceAppBundleID = chosen.bundleID
+                    }
+                }
             }
-        }
+        )
+    }
+
+    private func appDisplayName(for bundleID: String) -> String {
+        allApps.first(where: { $0.bundleID == bundleID })?.name
+            ?? DestinationList.appName(for: bundleID)
     }
 
     @ViewBuilder
     private func ruleIcon(_ rule: RoutingRule) -> some View {
         if let bundleID = rule.sourceAppBundleID {
-            if let icon = DestinationList.appIcon(for: bundleID) {
+            if let icon = DestinationList.appIcon(for: bundleID)
+                ?? allApps.first(where: { $0.bundleID == bundleID })?.icon {
                 Image(nsImage: icon)
                     .resizable()
                     .frame(width: 18, height: 18)
@@ -435,14 +462,22 @@ struct SettingsView: View {
             return "Pick an app or add a site — until then this rule does nothing."
         }
         if RuleResolver.isShadowed(rule, in: routingEngine.rules) {
-            let appName = DestinationList.appName(for: rule.sourceAppBundleID ?? "")
+            let appName = appDisplayName(for: rule.sourceAppBundleID ?? "")
             return "Another rule for \(appName) already covers this — this one never fires."
         }
         return nil
     }
 
-    private func hasOtherAppOnlyRule(for bundleID: String, except id: UUID) -> Bool {
-        routingEngine.rules.contains { $0.id != id && $0.isAppOnly && $0.sourceAppBundleID == bundleID }
+    /// Bundle IDs of apps that already have another app-only rule. A second
+    /// app-only rule for the same app would never fire, so those rows are
+    /// shown disabled; app + site rules are free to share an app.
+    private func takenAppBundleIDs(for rule: RoutingRule) -> Set<String> {
+        guard rule.siteHosts.isEmpty else { return [] }
+        return Set(
+            routingEngine.rules
+                .filter { $0.id != rule.id && $0.isAppOnly }
+                .compactMap(\.sourceAppBundleID)
+        )
     }
 
     /// Opens a rule's site popover on the next run-loop turn: straight after a
