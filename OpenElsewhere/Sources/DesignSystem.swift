@@ -282,6 +282,10 @@ extension View {
 
 /// Full-bleed window background: the `--bg-app` gradient with the prototype's
 /// two accent bloom fields over it.
+///
+/// Both blooms use `EllipticalGradient` with `endRadiusFraction: 0.5`, so each
+/// ellipse's major and minor radii match half its frame's width and height and
+/// reach zero opacity inside the frame rather than clipping into a hard edge.
 struct OEBackground: View {
     let theme: OETheme
 
@@ -290,14 +294,22 @@ struct OEBackground: View {
                        startPoint: .topLeading,
                        endPoint: .bottomTrailing)
         .overlay(alignment: .topLeading) {
-            RadialGradient(colors: [theme.accent.opacity(theme.bloomOpacity), .clear],
-                           center: .center, startRadius: 0, endRadius: 380)
+            EllipticalGradient(
+                colors: [theme.accent.opacity(theme.bloomOpacity), theme.accent.opacity(0)],
+                center: .center,
+                startRadiusFraction: 0,
+                endRadiusFraction: 0.5
+            )
             .frame(width: 760, height: 520)
             .offset(x: -180, y: -180)
         }
         .overlay(alignment: .bottomTrailing) {
-            RadialGradient(colors: [theme.accent.opacity(theme.bloomOpacity * 0.8), .clear],
-                           center: .center, startRadius: 0, endRadius: 340)
+            EllipticalGradient(
+                colors: [theme.accent.opacity(theme.bloomOpacity * 0.8), theme.accent.opacity(0)],
+                center: .center,
+                startRadiusFraction: 0,
+                endRadiusFraction: 0.5
+            )
             .frame(width: 680, height: 460)
             .offset(x: 160, y: 150)
         }
