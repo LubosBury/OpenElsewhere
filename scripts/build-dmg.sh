@@ -47,13 +47,14 @@ done
 
 echo "==> Preflight: checking Developer ID Application identity for team ${TEAM_ID}"
 IDENTITIES="$(security find-identity -v -p codesigning 2>&1 || true)"
-if ! printf '%s\n' "${IDENTITIES}" | grep -q "Developer ID Application:.*(${TEAM_ID})"; then
+SIGN_IDENTITY="$(printf '%s\n' "${IDENTITIES}" | sed -n "s/.*\"\(Developer ID Application:.*(${TEAM_ID})\)\".*/\1/p" | head -n 1)"
+if [[ -z "${SIGN_IDENTITY}" ]]; then
   echo "FAIL: no valid 'Developer ID Application' signing identity found for team ${TEAM_ID}." >&2
   echo "Found identities:" >&2
   printf '%s\n' "${IDENTITIES}" >&2
   exit 1
 fi
-echo "    found Developer ID Application identity for team ${TEAM_ID}"
+echo "    found ${SIGN_IDENTITY}"
 
 echo "==> Regenerating Xcode project from project.yml"
 xcodegen generate
@@ -130,6 +131,10 @@ create-dmg \
   --app-drop-link 400 170 \
   "${DMG_PATH}" \
   "${EXPORT_DIR}/${SCHEME}.app"
+
+echo "==> Signing DMG with ${SIGN_IDENTITY}"
+codesign --force --sign "${SIGN_IDENTITY}" --timestamp "${DMG_PATH}"
+codesign --verify --verbose=2 "${DMG_PATH}"
 
 if [[ "${NOTARIZE}" == "1" ]]; then
   echo "==> Submitting to Apple notary service using keychain profile '${NOTARY_PROFILE}'"
