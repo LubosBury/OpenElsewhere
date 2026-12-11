@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		00418C139C24BD9DEC881C5D /* FirefoxProfileParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAA339B7649B1EA5BE2BCE7F /* FirefoxProfileParserTests.swift */; };
 		008824DE8A6E35B6AF97C8ED /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = F52E2CAADA3308A79A640A7C /* DesignSystem.swift */; };
 		02BD54CB5C8DAA9E7EB2494B /* SiteHostTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC2C6D2A4AF6B730DC0DEF9B /* SiteHostTests.swift */; };
 		09995F95B0D6CB59CC908348 /* BrowserDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 252A03BBDB535BAD423B5947 /* BrowserDiscovery.swift */; };
@@ -30,6 +31,7 @@
 		9F752D5C81B1803CE34EF414 /* SettingsRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8629B3D6DB431518511B08A7 /* SettingsRoute.swift */; };
 		AAC1E0B96FB3559327142D45 /* RuleResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33935F552324B594BB0489DF /* RuleResolver.swift */; };
 		B7780BE550B8DCCD9968431D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9B940F3360E493EF1E8BFB6C /* Assets.xcassets */; };
+		B8BD8A982B5BAA5B47D3AAA4 /* FirefoxProfileParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1325F090AE64D9D3AC9CA20 /* FirefoxProfileParser.swift */; };
 		B97875E460B28CC78B68F522 /* BrowserProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51FE9FAE2FA94FCAC0744FE3 /* BrowserProfile.swift */; };
 		BA5ADFC69131FA624810F10A /* RuleResolverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2963FDFF701039282BEEB093 /* RuleResolverTests.swift */; };
 		C360ABF3F9DB2C495B2BB937 /* SiteHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5BCDDFE6BB4EFCB954AB2DA /* SiteHost.swift */; };
@@ -37,6 +39,7 @@
 		D952A5109B521F13C67B114E /* RoutingEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B0119C80BF6D201764A5AE /* RoutingEngine.swift */; };
 		E1C5FD4C4152B30DCA526537 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 212753A134B91F8A8E85EBDC /* Models.swift */; };
 		E3B1DDB8CF1553F726791294 /* OpenElsewhereApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44B5F29AEBBDB6636B935E97 /* OpenElsewhereApp.swift */; };
+		E65871A86DE68CAC38A72FB4 /* FirefoxProfileParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1325F090AE64D9D3AC9CA20 /* FirefoxProfileParser.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -62,8 +65,10 @@
 		8629B3D6DB431518511B08A7 /* SettingsRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsRoute.swift; sourceTree = "<group>"; };
 		8C8761A367CA7D4A3E4A4D39 /* OpenElsewhereTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OpenElsewhereTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9B940F3360E493EF1E8BFB6C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		BAA339B7649B1EA5BE2BCE7F /* FirefoxProfileParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirefoxProfileParserTests.swift; sourceTree = "<group>"; };
 		BC2C6D2A4AF6B730DC0DEF9B /* SiteHostTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteHostTests.swift; sourceTree = "<group>"; };
 		C01BDEDDA4103E23D84F3D0C /* SetupTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupTask.swift; sourceTree = "<group>"; };
+		C1325F090AE64D9D3AC9CA20 /* FirefoxProfileParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirefoxProfileParser.swift; sourceTree = "<group>"; };
 		C2B0119C80BF6D201764A5AE /* RoutingEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutingEngine.swift; sourceTree = "<group>"; };
 		ECA89A1F066EC4BECB89303E /* LaunchAtLogin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchAtLogin.swift; sourceTree = "<group>"; };
 		F52E2CAADA3308A79A640A7C /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
@@ -74,6 +79,7 @@
 		58ADB10D145C29756778001F /* OpenElsewhereTests */ = {
 			isa = PBXGroup;
 			children = (
+				BAA339B7649B1EA5BE2BCE7F /* FirefoxProfileParserTests.swift */,
 				4037E4D349E09E7019ECC06C /* RoutingRuleTests.swift */,
 				2963FDFF701039282BEEB093 /* RuleResolverTests.swift */,
 				33C3A95B5C94C09D2F02A803 /* RuleStoreTests.swift */,
@@ -93,6 +99,7 @@
 				699E6900CDFE204DA58DEC82 /* CompassLogo.swift */,
 				F52E2CAADA3308A79A640A7C /* DesignSystem.swift */,
 				2B1E9F38B1D3090B35FE6D63 /* Destination.swift */,
+				C1325F090AE64D9D3AC9CA20 /* FirefoxProfileParser.swift */,
 				ECA89A1F066EC4BECB89303E /* LaunchAtLogin.swift */,
 				57363341694DBEA8459933CB /* MenuBarView.swift */,
 				212753A134B91F8A8E85EBDC /* Models.swift */,
@@ -238,6 +245,7 @@
 				1E7B93C38DB9C57822A4A505 /* CompassLogo.swift in Sources */,
 				008824DE8A6E35B6AF97C8ED /* DesignSystem.swift in Sources */,
 				7BD75A26D0F493DC43001197 /* Destination.swift in Sources */,
+				B8BD8A982B5BAA5B47D3AAA4 /* FirefoxProfileParser.swift in Sources */,
 				3343231F545A9B527DCC3360 /* LaunchAtLogin.swift in Sources */,
 				C598A15907F217EB9568D03D /* MenuBarView.swift in Sources */,
 				E1C5FD4C4152B30DCA526537 /* Models.swift in Sources */,
@@ -258,6 +266,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E65871A86DE68CAC38A72FB4 /* FirefoxProfileParser.swift in Sources */,
+				00418C139C24BD9DEC881C5D /* FirefoxProfileParserTests.swift in Sources */,
 				3CF38B6B655CDE61E6F62247 /* Models.swift in Sources */,
 				816BF6D5777894EF0AA50A6C /* RoutingRuleTests.swift in Sources */,
 				AAC1E0B96FB3559327142D45 /* RuleResolver.swift in Sources */,

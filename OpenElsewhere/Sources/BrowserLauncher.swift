@@ -129,7 +129,7 @@ enum BrowserLauncher {
 
     private static func firefoxProfileArgs(_ profile: String?) -> [String] {
         guard let profile, !profile.isEmpty else { return [] }
-        return ["-P", profile]
+        return ["--profile", profile]
     }
 
     // MARK: - AppleScript helpers
