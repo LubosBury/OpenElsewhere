@@ -112,6 +112,7 @@ targets:
       - OpenElsewhere/Sources/RuleResolver.swift
       - OpenElsewhere/Sources/FirefoxProfileParser.swift
       - OpenElsewhere/Sources/SafariProfileParser.swift
+      - OpenElsewhere/Sources/SandboxMigration.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

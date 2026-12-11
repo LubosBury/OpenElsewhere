@@ -50,6 +50,7 @@ class RoutingEngine: ObservableObject {
 
     private init() {
         let defaults = UserDefaults.standard
+        SandboxMigration.migrateIfNeeded(defaults: defaults)
         let loadedDefaultBrowser = defaults.string(forKey: Keys.defaultBrowserBundleID) ?? "com.apple.Safari"
         var loadedDefaultProfile = defaults.string(forKey: Keys.defaultProfileDirectoryName)
         let firefoxSupportDir = ProfileDiscovery.firefoxSupportDirectory
