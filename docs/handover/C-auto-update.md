@@ -8,7 +8,7 @@
 - **Bundle ID stays `com.openelsewhere.app` everywhere.** Never rename it. Sparkle keys off it, so renaming would break updates for every installed copy.
 - Work on a branch `feature/sparkle-updates` and open a **pull request** against `main`. Do not merge. Claude reviews it and sends it back with fixes.
 - Keep it simple: Sparkle only, no custom updater, no own server.
-- **Never commit the EdDSA private key.** It lives only in a GitHub secret and in the owner's offline backup.
+- **Never commit the EdDSA private key.** It lives only in the owner's login keychain (where `generate_keys` puts it) and in an offline backup. Nothing Sparkle-related goes into GitHub secrets.
 
 ## 1. Goal
 
@@ -16,8 +16,8 @@ Installed copies find new versions by themselves, show the standard "A new versi
 
 ## 2. Context
 
-- After handover A, the app is a single non-sandboxed, Developer ID signed, hardened-runtime build. Releases are created by `.github/workflows/release.yml` on a `v*` tag and carry `OpenElsewhere-<version>.dmg` + `OpenElsewhere.dmg`. `CFBundleShortVersionString` comes from the tag, and `CFBundleVersion` from `github.run_number` (strictly increasing).
-- **Check before starting:** `Info.plist` must use `$(MARKETING_VERSION)` / `$(CURRENT_PROJECT_VERSION)`, and the release workflow must pass them. If A hasn't landed, stop and report it. Don't re-implement A.
+- After handover A, the app is a single non-sandboxed, Developer ID signed, hardened-runtime build. Releases are built, signed and notarized **locally** by `scripts/release.sh <version>`, which then tags and creates a GitHub release carrying `OpenElsewhere-<version>.dmg` + `OpenElsewhere.dmg`. There is no CI build. `CFBundleShortVersionString` = the version, and `CFBundleVersion` = `git rev-list --count HEAD` (strictly increasing).
+- **Check before starting:** `Info.plist` must use `$(MARKETING_VERSION)` / `$(CURRENT_PROJECT_VERSION)`, and `scripts/release.sh` must exist. If A hasn't landed, stop and report it. Don't re-implement A.
 - **Sparkle 2** (latest stable at time of writing is 2.10.x; use the newest 2.x) is the standard updater for non-App Store Mac apps. Because the app isn't sandboxed, **none of Sparkle's sandbox XPC setup is needed.**
 - The app is a menu-bar agent (`LSUIElement = true`), so update prompts can easily end up behind other windows. Sparkle's "gentle reminders" API exists for exactly this.
 - The privacy promise currently says "no network". Update checks change that, so the docs must say so honestly.
@@ -27,9 +27,9 @@ Installed copies find new versions by themselves, show the standard "A new versi
 | Topic | Decision | Why |
 |---|---|---|
 | Updater | Sparkle 2 via Swift Package Manager | De facto standard, signed updates, handles replace + relaunch |
-| Appcast hosting | **Release asset**: `SUFeedURL = https://github.com/LubosBury/OpenElsewhere/releases/latest/download/appcast.xml` | No extra hosting, no CI commits to `main`, independent of the landing page. GitHub redirects to the latest release's asset, and Sparkle follows redirects. |
+| Appcast hosting | **Release asset**: `SUFeedURL = https://github.com/LubosBury/OpenElsewhere/releases/latest/download/appcast.xml` | No extra hosting, no commits to `main` per release, independent of the landing page. GitHub redirects to the latest release's asset, and Sparkle follows redirects. |
 | Update archive | The versioned DMG already produced by A | Sparkle supports DMG. No second artifact format. |
-| Signing | EdDSA (`SUPublicEDKey` in Info.plist, private key in secret `SPARKLE_ED_PRIVATE_KEY`) | Required by Sparkle 2. On top of Apple code signing. |
+| Signing | EdDSA (`SUPublicEDKey` in Info.plist, private key in the owner's login keychain, signing done locally) | Required by Sparkle 2. On top of Apple code signing. |
 | Delta updates | No | The app is small. Not worth the complexity. |
 | Check frequency | Automatic checks on, every 24 h (`SUScheduledCheckInterval = 86400`); automatic download off by default, user can enable it | Polite default for a utility |
 | Pre-releases / channels | Not in scope | YAGNI |
@@ -47,28 +47,28 @@ Installed copies find new versions by themselves, show the standard "A new versi
 - Don't add sandbox/XPC keys. Don't add `com.apple.security.network.client` (it only matters under sandbox).
 - Make sure the embedded `Sparkle.framework` (including `Autoupdate`, `Updater.app`, and any XPC services that ship in the framework) is signed with Developer ID + hardened runtime by the normal archive step. Verify with `codesign --verify --deep --strict` (already in `build-dmg.sh`) **and** that notarization still passes.
 
-### C2. Release pipeline
+### C2. Release script (local)
 
-Extend `.github/workflows/release.yml` (after the DMG is built, notarized and stapled):
-1. Download Sparkle's release tarball matching the SPM version and use its `bin/generate_appcast`. (Or `sign_update` + a small template. Prefer `generate_appcast`.)
-2. Fetch the previous appcast: `curl -fL https://github.com/LubosBury/OpenElsewhere/releases/latest/download/appcast.xml -o updates/appcast.xml || true` (no previous appcast on the first run is fine).
-3. Put the new versioned DMG into `updates/`, write the private key from `secrets.SPARKLE_ED_PRIVATE_KEY` to a temp file, and run:
-   `generate_appcast --ed-key-file "$KEY" --download-url-prefix "https://github.com/LubosBury/OpenElsewhere/releases/download/v${VERSION}/" --maximum-versions 10 updates/`
-   Release notes: pass the GitHub release body as HTML or a link (`--full-release-notes-url https://github.com/LubosBury/OpenElsewhere/releases/tag/v${VERSION}`), whichever is simplest and renders.
-4. Upload `updates/appcast.xml` as a release asset of the **new** release, so `latest/download/appcast.xml` then points to it. Order matters: the release must be created (not draft) before step 2 of the *next* run can see it.
-5. Delete the key temp file in the `always()` cleanup step.
-6. Sanity check in CI: the appcast contains the new `sparkle:version` (= `CFBundleVersion`) and an `sparkle:edSignature`.
+Extend `scripts/release.sh` so that between "DMG built and stapled" and "create the GitHub release" it:
+1. Locates Sparkle's tools: download the Sparkle release tarball that matches the SPM version once into `build/sparkle/` (cached, gitignored) and use `build/sparkle/bin/generate_appcast`.
+2. Fetches the previous appcast: `curl -fL https://github.com/LubosBury/OpenElsewhere/releases/latest/download/appcast.xml -o build/updates/appcast.xml || true` (no previous appcast on the first release is fine).
+3. Copies the new versioned DMG into `build/updates/` and runs
+   `generate_appcast --download-url-prefix "https://github.com/LubosBury/OpenElsewhere/releases/download/v${VERSION}/" --full-release-notes-url "https://github.com/LubosBury/OpenElsewhere/releases/tag/v${VERSION}" --maximum-versions 10 build/updates/`
+   With no `--ed-key-file`, `generate_appcast` reads the private key from the login keychain. macOS may ask for keychain access the first time, which is expected.
+4. Sanity check: the appcast contains the new `sparkle:version` (= `CFBundleVersion`) and a `sparkle:edSignature`. Abort before tagging if not.
+5. Adds `build/updates/appcast.xml` as a third asset to `gh release create`, so `latest/download/appcast.xml` then points to it.
+6. Order: do the appcast steps **before** the tag push, so a failure leaves nothing published.
 
 ### C3. Docs
 
-- `RELEASING.md`: the Sparkle section (key generation, secret name, what the workflow does, how to recover from a bad release by publishing a higher version, and **never reuse or lower `CFBundleVersion`**).
+- `RELEASING.md`: the Sparkle section (key generation, where the key lives, what `release.sh` does, how to recover from a bad release by publishing a higher version, and **never reuse or lower `CFBundleVersion`**).
 - `PRIVACY.md` + README: "OpenElsewhere contacts GitHub once a day to check for updates. No personal data is sent. You can turn this off in Settings › About." Sparkle's anonymous system profiling stays **off** (`SUEnableSystemProfiling` absent/false).
 - `Casks/openelsewhere.rb`: add `auto_updates true`.
 
 ### C4. One-time owner steps (write them in the PR description as a checklist)
 
 1. On the Mac: run `./bin/generate_keys` from the Sparkle distribution. It stores the private key in the login keychain and prints the public key.
-2. `./bin/generate_keys -x sparkle_private_key.txt` → add the file's content as GitHub secret `SPARKLE_ED_PRIVATE_KEY`, store a copy in the password manager, then delete the file.
+2. Back up the key: `./bin/generate_keys -x sparkle_private_key.txt`, store the file in the password manager, then delete it. Losing the key means no more updates for installed copies.
 3. Paste the public key into `SUPublicEDKey` (a follow-up commit on the PR is fine).
 
 ## 5. Acceptance criteria
@@ -78,7 +78,7 @@ Extend `.github/workflows/release.yml` (after the DMG is built, notarized and st
 - [ ] End-to-end: install version N from DMG, release N+1 via tag, then "Check for Updates…" in N offers N+1, installs it, relaunches, and About shows N+1. User rules are preserved.
 - [ ] A scheduled check finds the update without the user opening any window (gentle reminder visible).
 - [ ] A tampered DMG (wrong signature) is rejected by Sparkle. Test locally with a modified appcast pointing to an unsigned file.
-- [ ] No private key in the repo or in workflow logs (`git log -p | grep -i "private"` sanity check; secrets masked).
+- [ ] No private key in the repo (`git log -p | grep -i "private"` sanity check) and no Sparkle secret in GitHub.
 - [ ] PRIVACY/README updated. Bundle ID unchanged.
 
 ## 6. How to verify locally (before a real release)
@@ -90,6 +90,6 @@ Extend `.github/workflows/release.yml` (after the DMG is built, notarized and st
 
 ## 7. Order and dependencies
 
-- **Requires handover A** merged (single build, versioning from the tag, release workflow with stable assets).
+- **Requires handover A** merged (single build, versioning from the tag, local `scripts/release.sh` with stable assets).
 - Independent of **handover B** (the appcast is a release asset, not a Pages file).
 - When done, open the PR and stop. Claude reviews it.

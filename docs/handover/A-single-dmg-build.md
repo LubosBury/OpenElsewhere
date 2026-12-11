@@ -22,7 +22,7 @@ Ship exactly **one** version of OpenElsewhere: Developer ID signed, hardened run
 - `OpenElsewhere/Sources/Capabilities.swift` is the only place `#if APP_STORE` appears. All channel differences flow through its booleans.
 - The sandboxed build routes profiles through `ProfileRoutingHelper` (`NSUserUnixTask` → user-installed `open.sh`). That is being removed.
 - **Safari profiles were never implemented** (`BrowserFamily.safari` returns no profiles and opens via LaunchServices). Safari has no CLI or AppleScript for profiles. The workable approach is Accessibility (AX) UI scripting of `File › New Window › New <Profile> Window`, plus Safari's AppleScript dictionary for tabs. Prior art: Finicky PR #564 and the `goreckim/safari-profile` script.
-- Known bugs to fix here (see review §3c): Firefox `-P` gets a path instead of a name; Dia bundle ID mismatch; hard-coded version `1.0`; CI runner too old; stale duplicate project in `OpenElsewhere/`.
+- Known bugs to fix here (see review §3c): Firefox `-P` gets a path instead of a name; Dia bundle ID mismatch; hard-coded version `1.0`; the never-run CI release workflow (being replaced by a local release script); stale duplicate project in `OpenElsewhere/`.
 - Existing users of the sandboxed build have their rules inside the sandbox container, so they need a one-time import.
 
 ## 3. Work items
@@ -50,7 +50,7 @@ Edit:
 
 - `Info.plist`: `CFBundleShortVersionString` = `$(MARKETING_VERSION)`, `CFBundleVersion` = `$(CURRENT_PROJECT_VERSION)`.
 - `project.yml` base settings: `MARKETING_VERSION: "1.0.0"`, `CURRENT_PROJECT_VERSION: "1"` as defaults.
-- `scripts/build-dmg.sh <version> [build]`: pass `MARKETING_VERSION=<version>` and `CURRENT_PROJECT_VERSION=<build>` to `xcodebuild archive`. The build defaults to a monotonically increasing integer. In CI use `github.run_number`; locally use `git rev-list --count HEAD`. **CFBundleVersion must strictly increase between releases**, because Sparkle (handover C) compares it.
+- `scripts/build-dmg.sh <version> [build]`: pass `MARKETING_VERSION=<version>` and `CURRENT_PROJECT_VERSION=<build>` to `xcodebuild archive`. The build defaults to `git rev-list --count HEAD` (releases are always cut from `main`, so this only grows). **CFBundleVersion must strictly increase between releases**, because Sparkle (handover C) compares it.
 - After archiving, assert that the built app's `CFBundleShortVersionString` equals `<version>`, and fail otherwise.
 
 ### A3. Fix existing profile bugs
@@ -89,13 +89,22 @@ Edit:
 
 On launch, once (flag `didMigrateFromSandboxContainer`): if the standard defaults contain no rules **and** `~/Library/Containers/com.openelsewhere.app/Data/Library/Preferences/com.openelsewhere.app.plist` exists, read it and copy over the rule keys (both the legacy and the v2 key from `RuleStore`), plus the default browser and profile keys. Don't delete the container. If macOS blocks the read (App Data protection), log it and continue. Also add a one-line note to the README on how to delete the old App Store copy.
 
-### A6. Release pipeline
+### A6. Release pipeline — local build, GitHub only for tag + release
 
-- `.github/workflows/release.yml`: run on a runner with Xcode 26.x (`macos-26` if available; otherwise select Xcode 26 with `sudo xcode-select -s /Applications/Xcode_26*.app`, and print `xcodebuild -version`). Pass the version and `github.run_number` to `build-dmg.sh`.
-- Upload **two** release assets: `OpenElsewhere-<version>.dmg` and an identical `OpenElsewhere.dmg`. The landing page links to `https://github.com/LubosBury/OpenElsewhere/releases/latest/download/OpenElsewhere.dmg`, so that URL must keep working forever.
-- Also add a manual trigger: `workflow_dispatch` with a `version` input that builds and uploads the DMG as a workflow artifact without creating a release (a dry run).
-- Keep the existing verification steps (codesign, hardened runtime, Developer ID authority, notarize, staple, `stapler validate`). Add `spctl -a -t open --context context:primary-signature -v <dmg>` after stapling.
-- Required GitHub secrets (document them in `RELEASING.md`): `DEVELOPER_ID_CERT_P12_BASE64`, `CERT_PASSWORD`, `KEYCHAIN_PASSWORD`, `ASC_KEY_P8_BASE64`, `ASC_KEY_ID`, `ASC_ISSUER_ID`.
+The owner's decision: **build, sign and notarize locally on the Mac**. GitHub is used only for the tag and to host the release assets. **No signing secrets in GitHub, no CI build.**
+
+- Delete `.github/workflows/release.yml`.
+- `scripts/build-dmg.sh`: notarize with a **notarytool keychain profile** instead of API-key env vars: `xcrun notarytool submit "$DMG" --keychain-profile "${NOTARY_PROFILE:-openelsewhere-notary}" --wait`. Notarization becomes the default; `NOTARIZE=0` skips it for quick local tests. Keep the existing codesign / hardened-runtime / Developer ID checks, staple, and `stapler validate`, then add `spctl -a -t open --context context:primary-signature -v "$DMG"`.
+- New `scripts/release.sh <version>`, the one command for a release:
+  1. Preflight: on `main`, clean working tree, up to date with `origin/main`, tag `v<version>` doesn't exist yet, `gh auth status` ok, Developer ID identity present, notary profile works (`xcrun notarytool history --keychain-profile … >/dev/null`).
+  2. `scripts/build-dmg.sh <version>` (build = `git rev-list --count HEAD`).
+  3. Copy the DMG to `build/OpenElsewhere.dmg` (the stable name).
+  4. `git tag -a v<version> -m "OpenElsewhere <version>" && git push origin v<version>`.
+  5. `gh release create v<version> build/OpenElsewhere-<version>.dmg build/OpenElsewhere.dmg --title "OpenElsewhere <version>" --generate-notes --verify-tag`.
+  6. Print the SHA256 for the optional Homebrew cask bump.
+  If any step after the tag push fails, print the exact command to resume, and don't delete the tag automatically.
+- Both assets are required: the landing page links to `https://github.com/LubosBury/OpenElsewhere/releases/latest/download/OpenElsewhere.dmg`, so that URL must keep working forever.
+- `RELEASING.md`: rewrite around `scripts/release.sh`. Include the one-time setup: Developer ID Application certificate in the login keychain, `xcrun notarytool store-credentials openelsewhere-notary --apple-id <id> --team-id 78QQBJB52G` (app-specific password) **or** `--key/--key-id/--issuer` with an App Store Connect API key, `brew install xcodegen create-dmg gh`, `gh auth login`.
 
 ## 4. Acceptance criteria
 
@@ -110,7 +119,8 @@ On launch, once (flag `didMigrateFromSandboxContainer`): if the standard default
 - [ ] Arc/Dia still open as a tab in the front window.
 - [ ] An install over the old sandboxed build keeps the user's rules.
 - [ ] Unit tests pass: `xcodebuild test -scheme OpenElsewhere -destination 'platform=macOS'`.
-- [ ] The release workflow `workflow_dispatch` dry run is green and produces a notarized DMG artifact.
+- [ ] `.github/workflows/release.yml` is gone, and no signing material or secrets are referenced anywhere in `.github/`.
+- [ ] `NOTARIZE=0 ./scripts/build-dmg.sh 1.1.0` works for a quick local build. A full `./scripts/release.sh 1.1.0` (or a dry run of it on a throwaway tag, deleted afterwards) produces a notarized, stapled DMG and a GitHub release with both assets.
 - [ ] README, RELEASING, PRIVACY updated. No App Store wording left.
 
 ## 5. How to verify (manual script for the PR description)
@@ -126,5 +136,5 @@ On launch, once (flag `didMigrateFromSandboxContainer`): if the standard default
 
 ## 6. Order and dependencies
 
-- **This is session A. It goes first.** Handover B (landing page) needs the stable DMG URL from A6. Handover C (auto-update) needs A2 versioning and the A6 pipeline.
+- **This is session A. It goes first.** Handover B (landing page) needs the stable DMG URL from A6. Handover C (auto-update) needs A2 versioning and the A6 release script.
 - When done, open the PR and stop. Claude reviews it.

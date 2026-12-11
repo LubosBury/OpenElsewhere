@@ -63,7 +63,7 @@ Přesnou chybu na tvém Macu jsem neověřoval (kontejner je Linux, appku nespus
 | 1 | Firefox: `directoryName` = `Path` z `profiles.ini` (např. `Profiles/abcd.default-release`), ale launcher posílá `-P <path>`. `-P` čeká **jméno** profilu. | `BrowserProfile.firefoxProfiles`, `BrowserLauncher.firefoxProfileArgs` | Firefox profil se nevybere (zobrazí se profile manager, nebo spadne do default) |
 | 2 | Dia: launcher zná `company.thebrowser.dia` i `com.thebrowser.dia`, ale `BrowserCapabilities` mapuje jen `com.thebrowser.dia`. | `BrowserProfile.swift` | Dia se skutečným bundle ID skončí jako `.unknown` → popup místo tabu, bez profilů |
 | 3 | Verze je natvrdo `1.0` / build `1` v `Info.plist`. CI bere verzi z tagu jen do názvu DMG. | `Info.plist`, `build-dmg.sh` | Appka hlásí špatnou verzi. Pro autoupdate (Sparkle) je to blocker. |
-| 4 | CI runner `macos-15`, deployment target macOS 26 / Xcode 26.x | `release.yml` | Release workflow nejspíš neprojde. Nikdy neběžel. |
+| 4 | CI runner `macos-15`, deployment target macOS 26 / Xcode 26.x | `release.yml` | Release workflow nejspíš neprojde, nikdy neběžel. Podle tvého rozhodnutí se maže a release jde lokálně. |
 | 5 | Zbytky staré struktury: `OpenElsewhere/project.yml`, `OpenElsewhere/OpenElsewhere.xcodeproj`, `OpenElsewhere/README.md`, `LICENSE`, `.gitignore` | podsložka | Matoucí duplicita, žádná funkce |
 
 **d) Migrace dat:** Sandboxovaná verze ukládá pravidla do `~/Library/Containers/com.openelsewhere.app/Data/Library/Preferences/com.openelsewhere.app.plist`. Nesandboxovaná čte `~/Library/Preferences/com.openelsewhere.app.plist`. Po přeinstalaci by tvoje pravidla „zmizela“. Handover A obsahuje jednorázový import.
@@ -73,6 +73,7 @@ Přesnou chybu na tvém Macu jsem neověřoval (kontejner je Linux, appku nespus
 - **Jedna konfigurace `Release`**: Developer ID, hardened runtime, bez sandboxu, notarizovaná DMG na GitHub Releases.
 - `Capabilities.swift`, `APP_STORE` flag, skript, tip jar a StoreKit pryč. Buy Me a Coffee odkaz zůstává.
 - Profily: Chromium (CLI, už funguje), Firefox (opravit na `--profile <abs path>`), **Safari (nové: Accessibility + AppleScript)**, Arc/Dia beze změny (Arc profil u běžící instance nejde, zůstává známé omezení).
+- Release: lokálně `scripts/release.sh <verze>` (build, podpis, notarizace, appcast), GitHub jen pro tag a assety. CI build workflow se maže.
 - Distribuce: landing page (GitHub Pages) → stabilní URL `releases/latest/download/OpenElsewhere.dmg`.
 - Update: **Sparkle 2** (de facto standard pro non-App Store Mac appky), appcast jako release asset, EdDSA podpis.
 - Homebrew cask může zůstat jako bonus, nic nestojí.
@@ -89,7 +90,7 @@ B a C jsou na sobě nezávislé. Doporučené pořadí: A → (B ∥ C).
 
 ## 6. Co musíš udělat ty (mimo kód)
 
-- Do GitHub Secrets nahrát Developer ID certifikát a App Store Connect API klíč (seznam je v A). Bez toho release workflow nepoběží.
-- Před C: vygenerovat Sparkle EdDSA klíč (`generate_keys`), privátní klíč dát do secretu a **zálohovat offline**. Jeho ztráta = konec autoupdatů.
+- Jednorázově na Macu: Developer ID Application certifikát v klíčence a `xcrun notarytool store-credentials openelsewhere-notary` (postup je v A6). Build, podpis i notarizace běží lokálně, GitHub slouží jen pro tag a release. Do GitHubu nejdou žádné secrets.
+- Před C: vygenerovat Sparkle EdDSA klíč (`generate_keys`), privátní klíč zůstane v klíčence, **zálohovat offline**. Jeho ztráta = konec autoupdatů.
 - App Store verzi odinstalovat a v App Store Connect ji nepublikovat (nebo stáhnout z prodeje, pokud tam je).
 - Volitelně: vlastní doména pro landing page (jinak `lubosbury.github.io/OpenElsewhere`).
