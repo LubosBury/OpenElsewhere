@@ -201,53 +201,17 @@ struct SettingsView: View {
     /// tells the user how much is left so a queue of three does not feel
     /// endless when only one is visible.
     private func setupStrip(_ task: SetupTask) -> some View {
-        let tone = task.tone(usesSafariProfiles: usesSafariProfiles)
-        let isDismissible = task == .accessibility && !usesSafariProfiles
-        return HStack(spacing: 14) {
-            Image(systemName: task.symbol)
-                .font(.system(size: 15))
-                .foregroundStyle(tone.solid(t))
-                .frame(width: 32, height: 32)
-                .oeSurface(tone.tint(t), border: tone.line(t), radius: OE.Radius.chip)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(task.stripTitle(usesSafariProfiles: usesSafariProfiles))
-                    .font(OEFont.bannerTitle)
-                    .foregroundStyle(t.textPrimary)
-                Text(task.stripBody(usesSafariProfiles: usesSafariProfiles))
-                    .font(OEFont.bannerBody)
-                    .foregroundStyle(t.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Spacer(minLength: 8)
-
-            VStack(alignment: .trailing, spacing: 5) {
-                HStack(spacing: 6) {
-                    if isDismissible {
-                        Button("Dismiss") {
-                            withAnimation(OE.spring) {
-                                accessibilityPromptDismissed = true
-                            }
-                        }
-                        .buttonStyle(OETextButtonStyle())
-                    }
-
-                    Button(task.stripCTA) { resolve(task) }
-                        .buttonStyle(OEFilledButtonStyle(tone: tone))
-                        .fixedSize()
+        SetupStripView(
+            task: task,
+            usesSafariProfiles: usesSafariProfiles,
+            remainingCount: max(setupQueue.count - 1, 0),
+            onResolve: { resolve(task) },
+            onDismiss: {
+                withAnimation(OE.spring) {
+                    accessibilityPromptDismissed = true
                 }
-
-                Text(setupQueue.count > 1
-                     ? "\(setupQueue.count - 1) more after this"
-                     : (isDismissible ? "Optional" : "Last step"))
-                    .font(OEFont.hint)
-                    .foregroundStyle(t.textTertiary)
             }
-        }
-        .padding(.horizontal, OE.Pad.banner)
-        .padding(.vertical, 14)
-        .oeSurface(tone.tint(t), border: tone.line(t), radius: OE.Radius.banner)
+        )
     }
 
     private func resolve(_ task: SetupTask) {
@@ -710,5 +674,119 @@ struct SettingsView: View {
                                            profileDirectoryName: routingEngine.defaultProfileDirectoryName)
             openSites(for: id)
         }
+    }
+}
+
+/// One-time setup prompt shown at the top of Settings.
+///
+/// Lays out icon, copy, and action buttons on a single row when the text column
+/// has at least `minTextWidth` points of breathing room; otherwise stacks the
+/// buttons neatly underneath so neither the prose nor the `Dismiss` button is
+/// ever squeezed into a narrow vertical column.
+struct SetupStripView: View {
+    let task: SetupTask
+    let usesSafariProfiles: Bool
+    let remainingCount: Int
+    var onResolve: () -> Void
+    var onDismiss: () -> Void
+
+    @Environment(\.colorScheme) private var scheme
+    private var t: OETheme { OETheme.resolve(scheme) }
+
+    /// Minimum width kept for the title/body column before the actions wrap
+    /// below the text. Keeps 2-line copy readable at all Settings widths.
+    private static let minTextWidth: CGFloat = 210
+
+    private var tone: OETone { task.tone(usesSafariProfiles: usesSafariProfiles) }
+    private var isDismissible: Bool { task == .accessibility && !usesSafariProfiles }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            horizontalLayout
+            stackedLayout
+        }
+        .padding(.horizontal, OE.Pad.banner)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .oeSurface(tone.tint(t), border: tone.line(t), radius: OE.Radius.banner)
+    }
+
+    private var horizontalLayout: some View {
+        HStack(spacing: 14) {
+            iconView
+
+            textColumn
+                .frame(minWidth: Self.minTextWidth,
+                       idealWidth: Self.minTextWidth,
+                       maxWidth: .infinity,
+                       alignment: .leading)
+                .layoutPriority(1)
+
+            VStack(alignment: .trailing, spacing: 5) {
+                actionButtons
+                hintText
+            }
+            .fixedSize()
+        }
+    }
+
+    private var stackedLayout: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 14) {
+                iconView
+                textColumn
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            HStack(spacing: 8) {
+                hintText
+                Spacer(minLength: 8)
+                actionButtons
+            }
+        }
+    }
+
+    private var iconView: some View {
+        Image(systemName: task.symbol)
+            .font(.system(size: 15))
+            .foregroundStyle(tone.solid(t))
+            .frame(width: 32, height: 32)
+            .oeSurface(tone.tint(t), border: tone.line(t), radius: OE.Radius.chip)
+    }
+
+    private var textColumn: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(task.stripTitle(usesSafariProfiles: usesSafariProfiles))
+                .font(OEFont.bannerTitle)
+                .foregroundStyle(t.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(task.stripBody(usesSafariProfiles: usesSafariProfiles))
+                .font(OEFont.bannerBody)
+                .foregroundStyle(t.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var actionButtons: some View {
+        HStack(spacing: 6) {
+            if isDismissible {
+                Button("Dismiss", action: onDismiss)
+                    .buttonStyle(OETextButtonStyle())
+                    .fixedSize()
+            }
+
+            Button(task.stripCTA, action: onResolve)
+                .buttonStyle(OEFilledButtonStyle(tone: tone))
+                .fixedSize()
+        }
+    }
+
+    private var hintText: some View {
+        Text(remainingCount > 0
+             ? "\(remainingCount) more after this"
+             : (isDismissible ? "Optional" : "Last step"))
+            .font(OEFont.hint)
+            .foregroundStyle(t.textTertiary)
+            .fixedSize()
     }
 }

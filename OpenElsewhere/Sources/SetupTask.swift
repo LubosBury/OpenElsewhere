@@ -119,7 +119,7 @@ extension SetupTask {
         switch self {
         case .defaultBrowser: "OpenElsewhere isn't handling links yet"
         case .automation: "Let it control \(Self.scriptedBrowserPhrase(includeSafari: usesSafariProfiles || !SafariAccessibility.cachedProfiles().isEmpty))"
-        case .accessibility: "Allow Accessibility for Safari profiles"
+        case .accessibility: usesSafariProfiles ? "Allow Accessibility for Safari profiles" : "Use Safari profiles?"
         case .firstRule: "Send your first link somewhere"
         }
     }
@@ -132,8 +132,8 @@ extension SetupTask {
             "Without automation permission, links open in a fallback window instead of the right tab or Safari profile."
         case .accessibility:
             usesSafariProfiles
-                ? "OpenElsewhere uses Accessibility to open new profile windows from Safari's File menu. Without it, links fall back to Safari's default profile unless that profile already has a window open."
-                : "Optional. Allow Accessibility so OpenElsewhere can discover your Safari profiles and open links in them."
+                ? "Allow Accessibility so links open in the right Safari profile instead of falling back to the default one."
+                : "Allow Accessibility so OpenElsewhere can see your Safari profiles. Optional."
         case .firstRule:
             "Pick one app to route differently. You can change it any time."
         }
