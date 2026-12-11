@@ -271,7 +271,7 @@ struct SettingsView: View {
     // MARK: - Rules tab
 
     private var rulesTab: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: OE.Pad.ruleRowGap) {
             HStack(spacing: 12) {
                 OEEyebrow(text: "Routing rules", theme: t)
                 Spacer()
@@ -294,6 +294,7 @@ struct SettingsView: View {
                 Text("Checked most specific first: app + site, then site, then app.")
                     .font(OEFont.rowSubtitle)
                     .foregroundStyle(t.textTertiary)
+                    .padding(.bottom, 4)
 
                 ForEach($routingEngine.rules) { $rule in
                     ruleRow($rule)
@@ -315,17 +316,17 @@ struct SettingsView: View {
         let warning = ruleWarning(current)
 
         return VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center, spacing: 8) {
+            HStack(alignment: .top, spacing: 6) {
                 // The sentence wraps as whole clauses — "open in [destination]"
                 // drops to a second line when it doesn't fit — instead of
                 // squeezing its words into vertical stacks at narrow widths.
-                OEFlowLayout(spacing: 8, lineSpacing: 8) {
-                    HStack(spacing: 8) {
+                OEFlowLayout(spacing: OE.Pad.ruleClauseGap, lineSpacing: 8) {
+                    HStack(spacing: OE.Pad.ruleClauseGap) {
                         ruleIcon(current)
                         sentenceText("Links from")
                         appPicker(rule)
                     }
-                    HStack(spacing: 8) {
+                    HStack(spacing: OE.Pad.ruleClauseGap) {
                         sentenceText("to")
                         // Keyed by id, not position: the popover can commit a typed
                         // site as it closes, possibly after this rule was deleted.
@@ -347,7 +348,7 @@ struct SettingsView: View {
                                     }
                                  ))
                     }
-                    HStack(spacing: 8) {
+                    HStack(spacing: OE.Pad.ruleClauseGap) {
                         sentenceText("open in")
                         destinationMenu(browserBundleID: current.targetBrowserBundleID,
                                         profileDirectoryName: current.profileDirectoryName) { destination in
@@ -356,8 +357,7 @@ struct SettingsView: View {
                         }
                     }
                 }
-
-                Spacer(minLength: 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
                 Button {
                     withAnimation(OE.springTight) {
@@ -365,9 +365,13 @@ struct SettingsView: View {
                     }
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 10, weight: .regular))
+                        .frame(width: 24, height: OE.Size.chipHeight)
                 }
-                .buttonStyle(OETextButtonStyle(color: t.textTertiary, hoverColor: t.danger))
+                .buttonStyle(OETextButtonStyle(color: t.textTertiary,
+                                               hoverColor: t.danger,
+                                               horizontalPadding: 0,
+                                               verticalPadding: 0))
                 .accessibilityLabel("Delete rule")
             }
 
@@ -378,8 +382,8 @@ struct SettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 11)
+        .padding(.horizontal, OE.Pad.ruleRowX)
+        .padding(.vertical, OE.Pad.ruleRowY)
         .oeSurface(warning == nil ? t.surfaceInset : t.warnSoft,
                    border: warning == nil ? t.borderInset : t.warnLine,
                    radius: OE.Radius.row)
@@ -449,10 +453,11 @@ struct SettingsView: View {
                 ?? allApps.first(where: { $0.bundleID == bundleID })?.icon {
                 Image(nsImage: icon)
                     .resizable()
-                    .frame(width: 18, height: 18)
+                    .frame(width: OE.Size.ruleIcon, height: OE.Size.ruleIcon)
+                    .clipShape(RoundedRectangle(cornerRadius: OE.Radius.ruleIcon, style: .continuous))
             }
         } else {
-            OEGlobeTile()
+            OEGlobeTile(size: OE.Size.ruleIcon)
         }
     }
 

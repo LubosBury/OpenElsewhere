@@ -183,6 +183,7 @@ enum OE {
         static let chip: CGFloat = 10
         static let control: CGFloat = 8
         static let row: CGFloat = 12
+        static let ruleIcon: CGFloat = 5
         static let tile: CGFloat = 16
         static let banner: CGFloat = 16
         static let card: CGFloat = 20
@@ -194,6 +195,17 @@ enum OE {
         static let banner: CGFloat = 16
         static let rowX: CGFloat = 16
         static let rowY: CGFloat = 14
+        /// Padding inside each routing rule row (`SettingsView.ruleRow`).
+        static let ruleRowX: CGFloat = 14
+        static let ruleRowY: CGFloat = 11.5
+        /// Vertical gap between consecutive routing rule rows.
+        static let ruleRowGap: CGFloat = 10
+        /// Horizontal gap between clauses and elements inside a rule sentence.
+        static let ruleClauseGap: CGFloat = 7
+        /// Padding inside inline sentence chips (`OEChipMenu`, `AppChip`, `SiteChip`).
+        static let chipLeading: CGFloat = 10
+        static let chipTrailing: CGFloat = 8
+        static let chipY: CGFloat = 5
     }
 
     enum Size {
@@ -201,6 +213,12 @@ enum OE {
         static let contentMinHeight: CGFloat = 290
         static let menuWidth: CGFloat = 320
         static let onboardingWidth: CGFloat = 420
+        /// App icon and "Any app" tile size at the start of a rule row.
+        static let ruleIcon: CGFloat = 20
+        /// Uniform height shared by `OEChipMenu`, `AppChip`, and `SiteChip`.
+        static let chipHeight: CGFloat = 26
+        /// Browser icon size inside a destination chip.
+        static let chipIcon: CGFloat = 14
     }
 
     /// `cubic-bezier(0.34,1.36,0.64,1)` from `--ease-spring`.
@@ -236,8 +254,8 @@ enum OEFont {
     static let link = Font.system(size: 11.5)
     static let hint = Font.system(size: 10, design: .rounded)
 
-    static let sentence = Font.system(size: 13)
-    static let sentenceValue = Font.system(size: 13, weight: .medium)
+    static let sentence = Font.system(size: 12.5)
+    static let sentenceValue = Font.system(size: 13, weight: .regular)
     static let menuRow = Font.system(size: 12.5)
     static let shortcut = Font.system(size: 11, design: .rounded)
     static let code = Font.system(size: 11, design: .monospaced)
@@ -523,9 +541,12 @@ struct OETextButtonStyle: ButtonStyle {
     var font: Font = OEFont.link
     var color: Color?
     var hoverColor: Color?
+    var horizontalPadding: CGFloat = 8
+    var verticalPadding: CGFloat = 4
 
     func makeBody(configuration: Configuration) -> some View {
-        StyledBody(configuration: configuration, font: font, color: color, hoverColor: hoverColor)
+        StyledBody(configuration: configuration, font: font, color: color, hoverColor: hoverColor,
+                   horizontalPadding: horizontalPadding, verticalPadding: verticalPadding)
     }
 
     struct StyledBody: View {
@@ -533,6 +554,8 @@ struct OETextButtonStyle: ButtonStyle {
         let font: Font
         let color: Color?
         let hoverColor: Color?
+        let horizontalPadding: CGFloat
+        let verticalPadding: CGFloat
 
         @State private var hovering = false
         @Environment(\.colorScheme) private var scheme
@@ -543,8 +566,8 @@ struct OETextButtonStyle: ButtonStyle {
             return configuration.label
                 .font(font)
                 .foregroundStyle(hovering ? (hoverColor ?? t.textSecondary) : base)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
                 .contentShape(Rectangle())
                 .opacity(configuration.isPressed ? 0.6 : 1)
                 .onHover { hovering = $0 }
@@ -554,6 +577,18 @@ struct OETextButtonStyle: ButtonStyle {
 }
 
 // MARK: - Chip menu
+
+/// Subtle downward indicator shared by `OEChipMenu`, `AppChip`, and `SiteChip`
+/// so every inline rule control uses the same quiet affordance.
+struct OEChipChevron: View {
+    let color: Color
+
+    var body: some View {
+        Image(systemName: "chevron.down")
+            .font(.system(size: 7, weight: .medium))
+            .foregroundStyle(color)
+    }
+}
 
 /// A pop-up menu drawn as a system chip rather than a `Picker`. `Picker`'s
 /// macOS bezel cannot be restyled to `--surface-control` + hairline + radius 8,
@@ -572,11 +607,11 @@ struct OEChipMenu<Content: View>: View {
         Menu {
             content()
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 if let icon {
                     Image(nsImage: icon)
                         .resizable()
-                        .frame(width: 14, height: 14)
+                        .frame(width: OE.Size.chipIcon, height: OE.Size.chipIcon)
                 }
                 Text(title)
                     .font(font)
@@ -585,12 +620,12 @@ struct OEChipMenu<Content: View>: View {
                     .truncationMode(.middle)
                     .frame(maxWidth: maxTitleWidth, alignment: .leading)
                     .fixedSize(horizontal: true, vertical: false)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(t.textTertiary)
+                OEChipChevron(color: t.textTertiary)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
+            .padding(.leading, OE.Pad.chipLeading)
+            .padding(.trailing, OE.Pad.chipTrailing)
+            .padding(.vertical, OE.Pad.chipY)
+            .frame(minHeight: OE.Size.chipHeight)
             .oeSurface(t.surfaceControl, border: t.borderHairline, radius: OE.Radius.control)
             .contentShape(Rectangle())
         }
