@@ -68,11 +68,19 @@ enum DestinationList {
     static func label(browserBundleID: String,
                       profileDirectoryName: String?) -> String {
         let browserName = appName(for: browserBundleID)
-        guard let profileDirectoryName,
-              let match = ProfileDiscovery.profiles(forBrowser: browserBundleID)
-                  .first(where: { $0.directoryName == profileDirectoryName })
-        else { return browserName }
-        return "\(browserName) · \(match.displayName)"
+        guard let profileDirectoryName, !profileDirectoryName.isEmpty else {
+            return browserName
+        }
+        if let match = ProfileDiscovery.profiles(forBrowser: browserBundleID)
+            .first(where: { $0.directoryName == profileDirectoryName }) {
+            return "\(browserName) · \(match.displayName)"
+        }
+        // For Safari, `profileDirectoryName` is already the profile display name,
+        // so preserve it even before Safari has been queried via Accessibility.
+        if BrowserCapabilities.forBundleID(browserBundleID).family == .safari {
+            return "\(browserName) · \(profileDirectoryName)"
+        }
+        return browserName
     }
 
     static func appName(for bundleID: String) -> String {

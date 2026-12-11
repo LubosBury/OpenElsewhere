@@ -63,7 +63,9 @@ enum ProfileDiscovery {
             return chromiumProfiles(bundleID: bundleID, userDataPath: caps.userDataPath)
         case .firefox:
             return firefoxProfiles(bundleID: bundleID, userDataPath: caps.userDataPath)
-        case .safari, .unknown:
+        case .safari:
+            return SafariAccessibility.discoverProfiles()
+        case .unknown:
             return []
         }
     }

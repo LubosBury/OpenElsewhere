@@ -11,6 +11,7 @@
 		008824DE8A6E35B6AF97C8ED /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = F52E2CAADA3308A79A640A7C /* DesignSystem.swift */; };
 		02BD54CB5C8DAA9E7EB2494B /* SiteHostTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC2C6D2A4AF6B730DC0DEF9B /* SiteHostTests.swift */; };
 		09995F95B0D6CB59CC908348 /* BrowserDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 252A03BBDB535BAD423B5947 /* BrowserDiscovery.swift */; };
+		1311D6F4E9A1D22D259A463A /* SafariProfileParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AFFBEF72B07715DC7F9E264 /* SafariProfileParserTests.swift */; };
 		1527B3BE383F45738862BB54 /* SiteListPopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A747D8F96B1859BD5A73419 /* SiteListPopover.swift */; };
 		18B3D51EEE76E4145A4A1DCD /* BrowserLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65B67CD0C27D22BDA49B4B7A /* BrowserLauncher.swift */; };
 		1E520886E0CD4BCBDE6DB27B /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55635AC5DF95D7D006175EB9 /* AppDelegate.swift */; };
@@ -24,6 +25,8 @@
 		4416464828A0AAAE21EFDA67 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 295DE763460BC6FF45DD0E90 /* OnboardingView.swift */; };
 		4C974C77D33F875A8DAC0792 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3436BF9AA0A7EB32CAA77AA9 /* SettingsView.swift */; };
 		5C259EC3656ED93E52CC9BD5 /* RuleStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33C3A95B5C94C09D2F02A803 /* RuleStoreTests.swift */; };
+		709E3F71614D92A24D1FC492 /* SafariProfileParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CD53860939B127FC794D0D7 /* SafariProfileParser.swift */; };
+		743E2F04AB1E888E21365A57 /* SafariAccessibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7899F7B34D1022D38E62021 /* SafariAccessibility.swift */; };
 		7BD75A26D0F493DC43001197 /* Destination.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B1E9F38B1D3090B35FE6D63 /* Destination.swift */; };
 		816BF6D5777894EF0AA50A6C /* RoutingRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4037E4D349E09E7019ECC06C /* RoutingRuleTests.swift */; };
 		998EAD9A3E9E8D0C23334CF5 /* RuleResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33935F552324B594BB0489DF /* RuleResolver.swift */; };
@@ -37,6 +40,7 @@
 		C360ABF3F9DB2C495B2BB937 /* SiteHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5BCDDFE6BB4EFCB954AB2DA /* SiteHost.swift */; };
 		C598A15907F217EB9568D03D /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57363341694DBEA8459933CB /* MenuBarView.swift */; };
 		D952A5109B521F13C67B114E /* RoutingEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B0119C80BF6D201764A5AE /* RoutingEngine.swift */; };
+		DA7E9A0E8EC0D88EEAB0009F /* SafariProfileParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CD53860939B127FC794D0D7 /* SafariProfileParser.swift */; };
 		E1C5FD4C4152B30DCA526537 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 212753A134B91F8A8E85EBDC /* Models.swift */; };
 		E3B1DDB8CF1553F726791294 /* OpenElsewhereApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44B5F29AEBBDB6636B935E97 /* OpenElsewhereApp.swift */; };
 		E65871A86DE68CAC38A72FB4 /* FirefoxProfileParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1325F090AE64D9D3AC9CA20 /* FirefoxProfileParser.swift */; };
@@ -47,6 +51,7 @@
 		252A03BBDB535BAD423B5947 /* BrowserDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserDiscovery.swift; sourceTree = "<group>"; };
 		295DE763460BC6FF45DD0E90 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		2963FDFF701039282BEEB093 /* RuleResolverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuleResolverTests.swift; sourceTree = "<group>"; };
+		2AFFBEF72B07715DC7F9E264 /* SafariProfileParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariProfileParserTests.swift; sourceTree = "<group>"; };
 		2B1E9F38B1D3090B35FE6D63 /* Destination.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Destination.swift; sourceTree = "<group>"; };
 		33935F552324B594BB0489DF /* RuleResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuleResolver.swift; sourceTree = "<group>"; };
 		33C3A95B5C94C09D2F02A803 /* RuleStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuleStoreTests.swift; sourceTree = "<group>"; };
@@ -62,6 +67,7 @@
 		65B67CD0C27D22BDA49B4B7A /* BrowserLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserLauncher.swift; sourceTree = "<group>"; };
 		699E6900CDFE204DA58DEC82 /* CompassLogo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompassLogo.swift; sourceTree = "<group>"; };
 		6B42153094A795EA71A18B2B /* AppLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLinks.swift; sourceTree = "<group>"; };
+		6CD53860939B127FC794D0D7 /* SafariProfileParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariProfileParser.swift; sourceTree = "<group>"; };
 		8629B3D6DB431518511B08A7 /* SettingsRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsRoute.swift; sourceTree = "<group>"; };
 		8C8761A367CA7D4A3E4A4D39 /* OpenElsewhereTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OpenElsewhereTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9B940F3360E493EF1E8BFB6C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -73,6 +79,7 @@
 		ECA89A1F066EC4BECB89303E /* LaunchAtLogin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchAtLogin.swift; sourceTree = "<group>"; };
 		F52E2CAADA3308A79A640A7C /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
 		F5BCDDFE6BB4EFCB954AB2DA /* SiteHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteHost.swift; sourceTree = "<group>"; };
+		F7899F7B34D1022D38E62021 /* SafariAccessibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariAccessibility.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -83,6 +90,7 @@
 				4037E4D349E09E7019ECC06C /* RoutingRuleTests.swift */,
 				2963FDFF701039282BEEB093 /* RuleResolverTests.swift */,
 				33C3A95B5C94C09D2F02A803 /* RuleStoreTests.swift */,
+				2AFFBEF72B07715DC7F9E264 /* SafariProfileParserTests.swift */,
 				BC2C6D2A4AF6B730DC0DEF9B /* SiteHostTests.swift */,
 			);
 			path = OpenElsewhereTests;
@@ -108,6 +116,8 @@
 				C2B0119C80BF6D201764A5AE /* RoutingEngine.swift */,
 				33935F552324B594BB0489DF /* RuleResolver.swift */,
 				49231AF2D232B801BDDB314C /* RuleStore.swift */,
+				F7899F7B34D1022D38E62021 /* SafariAccessibility.swift */,
+				6CD53860939B127FC794D0D7 /* SafariProfileParser.swift */,
 				8629B3D6DB431518511B08A7 /* SettingsRoute.swift */,
 				3436BF9AA0A7EB32CAA77AA9 /* SettingsView.swift */,
 				C01BDEDDA4103E23D84F3D0C /* SetupTask.swift */,
@@ -254,6 +264,8 @@
 				D952A5109B521F13C67B114E /* RoutingEngine.swift in Sources */,
 				998EAD9A3E9E8D0C23334CF5 /* RuleResolver.swift in Sources */,
 				3F20B3350B9945231BC43232 /* RuleStore.swift in Sources */,
+				743E2F04AB1E888E21365A57 /* SafariAccessibility.swift in Sources */,
+				DA7E9A0E8EC0D88EEAB0009F /* SafariProfileParser.swift in Sources */,
 				9F752D5C81B1803CE34EF414 /* SettingsRoute.swift in Sources */,
 				4C974C77D33F875A8DAC0792 /* SettingsView.swift in Sources */,
 				25C32CEB6936062CD062CE7B /* SetupTask.swift in Sources */,
@@ -274,6 +286,8 @@
 				BA5ADFC69131FA624810F10A /* RuleResolverTests.swift in Sources */,
 				288DCB59AE0C9A22ADA52DFF /* RuleStore.swift in Sources */,
 				5C259EC3656ED93E52CC9BD5 /* RuleStoreTests.swift in Sources */,
+				709E3F71614D92A24D1FC492 /* SafariProfileParser.swift in Sources */,
+				1311D6F4E9A1D22D259A463A /* SafariProfileParserTests.swift in Sources */,
 				C360ABF3F9DB2C495B2BB937 /* SiteHost.swift in Sources */,
 				02BD54CB5C8DAA9E7EB2494B /* SiteHostTests.swift in Sources */,
 			);

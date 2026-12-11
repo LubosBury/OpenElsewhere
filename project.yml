@@ -111,6 +111,7 @@ targets:
       - OpenElsewhere/Sources/RuleStore.swift
       - OpenElsewhere/Sources/RuleResolver.swift
       - OpenElsewhere/Sources/FirefoxProfileParser.swift
+      - OpenElsewhere/Sources/SafariProfileParser.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

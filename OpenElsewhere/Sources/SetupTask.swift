@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import Foundation
 
 /// The one-time setup work the app can ask for, and the single place that
@@ -11,6 +12,7 @@ import Foundation
 enum SetupTask: String, Identifiable, CaseIterable {
     case defaultBrowser
     case automation
+    case accessibility
     /// Onboarding only — there is nothing to remediate once Settings is open,
     /// because the Rules tab is already the thing being asked for.
     case firstRule
@@ -22,6 +24,8 @@ enum SetupTask: String, Identifiable, CaseIterable {
 struct SetupConditions {
     var isHandlingLinks: Bool
     var automationPermissionDenied: Bool
+    var usesSafariProfiles: Bool
+    var accessibilityTrusted: Bool
     var hasRules: Bool
 }
 
@@ -35,6 +39,7 @@ extension SetupTask {
         var queue: [SetupTask] = []
         if !c.isHandlingLinks { queue.append(.defaultBrowser) }
         if c.automationPermissionDenied { queue.append(.automation) }
+        if c.usesSafariProfiles && !c.accessibilityTrusted { queue.append(.accessibility) }
         return queue
     }
 
@@ -51,16 +56,21 @@ extension SetupTask {
     static func onboardingSteps(_ c: SetupConditions) -> [SetupTask] {
         var steps: [SetupTask] = []
         if !c.isHandlingLinks { steps.append(.defaultBrowser) }
-        if !BrowserLauncher.installedScriptedBrowserNames.isEmpty {
+        if !BrowserLauncher.installedScriptedBrowserNames(includeSafari: true).isEmpty {
             steps.append(.automation)
+        }
+        if !c.accessibilityTrusted {
+            steps.append(.accessibility)
         }
         if !c.hasRules { steps.append(.firstRule) }
         return steps
     }
 
-    /// "Arc", "Arc and Dia", or a fallback when none is installed.
-    static var scriptedBrowserPhrase: String {
-        let names = BrowserLauncher.installedScriptedBrowserNames
+    /// "Arc", "Arc and Safari", "Arc, Dia and Safari", or a fallback when none
+    /// is installed. Includes Safari whenever Safari profiles are in use or
+    /// Safari is being introduced during onboarding.
+    static func scriptedBrowserPhrase(includeSafari: Bool) -> String {
+        let names = BrowserLauncher.installedScriptedBrowserNames(includeSafari: includeSafari)
         switch names.count {
         case 0: return "some browsers"
         case 1: return names[0]
@@ -68,26 +78,33 @@ extension SetupTask {
         }
     }
 
+    static var scriptedBrowserPhrase: String {
+        let hasSafariProfiles = !SafariAccessibility.cachedProfiles().isEmpty
+        return scriptedBrowserPhrase(includeSafari: hasSafariProfiles)
+    }
+
     // MARK: Presentation
 
     var tone: OETone {
-        self == .automation ? .warn : .accent
+        (self == .automation || self == .accessibility) ? .warn : .accent
     }
 
     var symbol: String {
         switch self {
         case .defaultBrowser: "bolt.horizontal.circle.fill"
         case .automation: "lock.shield.fill"
+        case .accessibility: "accessibility"
         case .firstRule: "arrow.triangle.branch"
         }
     }
 
     // MARK: Settings strip copy
 
-    var stripTitle: String {
+    func stripTitle(usesSafariProfiles: Bool) -> String {
         switch self {
         case .defaultBrowser: "OpenElsewhere isn't handling links yet"
-        case .automation: "Let it control \(Self.scriptedBrowserPhrase)"
+        case .automation: "Let it control \(Self.scriptedBrowserPhrase(includeSafari: usesSafariProfiles || !SafariAccessibility.cachedProfiles().isEmpty))"
+        case .accessibility: "Allow Accessibility for Safari profiles"
         case .firstRule: "Send your first link somewhere"
         }
     }
@@ -97,7 +114,9 @@ extension SetupTask {
         case .defaultBrowser:
             "Set it as your default link handler so other apps send URLs through it."
         case .automation:
-            "Without automation permission, links open a new popup window instead of a tab in the window you already have."
+            "Without automation permission, links open in a fallback window instead of the right tab or Safari profile."
+        case .accessibility:
+            "OpenElsewhere uses Accessibility to read and pick your profile from Safari's File menu. Without it, Safari links open in the default profile."
         case .firstRule:
             "Pick one app to route differently. You can change it any time."
         }
@@ -107,6 +126,7 @@ extension SetupTask {
         switch self {
         case .defaultBrowser: "Make it Default"
         case .automation: "Open Privacy Settings"
+        case .accessibility: "Open Accessibility Settings"
         case .firstRule: "Add a rule"
         }
     }
@@ -115,6 +135,8 @@ extension SetupTask {
         switch self {
         case .defaultBrowser:
             "Confirm the change when macOS asks."
+        case .accessibility:
+            "Enable OpenElsewhere under Privacy & Security → Accessibility."
         case .automation, .firstRule:
             nil
         }
@@ -126,6 +148,7 @@ extension SetupTask {
         switch self {
         case .defaultBrowser: "Make it your link handler"
         case .automation: "Allow control of your browsers"
+        case .accessibility: "Allow Accessibility for Safari profiles"
         case .firstRule: "Send your first link somewhere"
         }
     }
@@ -135,7 +158,9 @@ extension SetupTask {
         case .defaultBrowser:
             "Other apps need to send URLs here first. One click, and macOS asks you to confirm."
         case .automation:
-            "The first time a link opens in \(Self.scriptedBrowserPhrase), macOS will ask whether OpenElsewhere may control it. Say yes and the link becomes a tab in the window you already have, not another popup."
+            "The first time a link opens in \(Self.scriptedBrowserPhrase(includeSafari: true)), macOS will ask whether OpenElsewhere may control it. Say yes so links open in the right tab or Safari profile."
+        case .accessibility:
+            "Optional. Safari has no command-line option for profiles, so OpenElsewhere uses Accessibility solely to list profiles and choose File › New Window for the profile you picked. It never reads page content or keystrokes."
         case .firstRule:
             "Pick one app to route differently. You can change it any time."
         }
@@ -150,7 +175,7 @@ extension SetupTask {
     /// Whether the onboarding CTA sends the user to System Settings and so
     /// needs the wait-and-continue treatment.
     var onboardingHandsOff: Bool {
-        self == .defaultBrowser
+        self == .defaultBrowser || self == .accessibility
     }
 }
 
@@ -213,6 +238,18 @@ enum SystemSettings {
     /// a future macOS renames the anchor.
     static func openAutomation() {
         let anchored = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
+        let root = URL(string: "x-apple.systempreferences:com.apple.preference.security")
+        if let url = anchored ?? root {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    /// Prompt macOS to register OpenElsewhere in Accessibility, then deep-link
+    /// to Privacy & Security → Accessibility.
+    static func openAccessibility() {
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(options)
+        let anchored = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
         let root = URL(string: "x-apple.systempreferences:com.apple.preference.security")
         if let url = anchored ?? root {
             NSWorkspace.shared.open(url)

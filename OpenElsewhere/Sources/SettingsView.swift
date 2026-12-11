@@ -18,6 +18,7 @@ struct SettingsView: View {
     @State private var allApps: [AppInfo] = []
     @State private var destinations: [Destination] = []
     @State private var isHandlingLinks = false
+    @State private var accessibilityTrusted = SafariAccessibility.isTrusted
     @State private var launchAtLogin = false
     /// The rule whose site popover is open, if any. Lifted here so adding a
     /// rule or picking "Any app" can open it for the user.
@@ -30,9 +31,22 @@ struct SettingsView: View {
     @Environment(\.colorScheme) private var scheme
     private var t: OETheme { OETheme.resolve(scheme) }
 
+    private var usesSafariProfiles: Bool {
+        let defaultTargetsSafariProfile =
+            routingEngine.defaultBrowserBundleID == SafariAccessibility.safariBundleID
+            && !(routingEngine.defaultProfileDirectoryName ?? "").isEmpty
+        if defaultTargetsSafariProfile { return true }
+        return routingEngine.rules.contains {
+            $0.targetBrowserBundleID == SafariAccessibility.safariBundleID
+                && !($0.profileDirectoryName ?? "").isEmpty
+        }
+    }
+
     private var conditions: SetupConditions {
         SetupConditions(isHandlingLinks: isHandlingLinks,
                         automationPermissionDenied: automationPermissionDenied,
+                        usesSafariProfiles: usesSafariProfiles,
+                        accessibilityTrusted: accessibilityTrusted,
                         hasRules: !routingEngine.rules.isEmpty)
     }
 
@@ -98,6 +112,8 @@ struct SettingsView: View {
             // SwiftUI view update.
             Task { @MainActor in
                 checkIfDefault()
+                accessibilityTrusted = SafariAccessibility.isTrusted
+                refreshDestinations()
                 launchAtLogin = LaunchAtLogin.isEnabled
             }
         }
@@ -186,7 +202,7 @@ struct SettingsView: View {
                 .oeSurface(tone.tint(t), border: tone.line(t), radius: OE.Radius.chip)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(task.stripTitle)
+                Text(task.stripTitle(usesSafariProfiles: usesSafariProfiles))
                     .font(OEFont.bannerTitle)
                     .foregroundStyle(t.textPrimary)
                 Text(task.stripBody)
@@ -222,6 +238,8 @@ struct SettingsView: View {
             // AppleScript event sets it again if permission is still missing.
             automationPermissionDenied = false
             SystemSettings.openAutomation()
+        case .accessibility:
+            SystemSettings.openAccessibility()
         case .firstRule:
             selectedTab = .rules
             withAnimation(OE.spring) { addEmptyRule() }
@@ -600,11 +618,19 @@ struct SettingsView: View {
     private func loadData() {
         browsers = BrowserDiscovery.shared.installedBrowsers()
         allApps = BrowserDiscovery.shared.installedApps()
+        accessibilityTrusted = SafariAccessibility.isTrusted
+        refreshDestinations()
+        checkIfDefault()
+        launchAtLogin = LaunchAtLogin.isEnabled
+    }
+
+    private func refreshDestinations() {
+        if browsers.isEmpty {
+            browsers = BrowserDiscovery.shared.installedBrowsers()
+        }
         destinations = DestinationList.build(browsers: browsers) {
             ProfileDiscovery.profiles(forBrowser: $0)
         }
-        checkIfDefault()
-        launchAtLogin = LaunchAtLogin.isEnabled
     }
 
     private func consumePendingRoute() {
