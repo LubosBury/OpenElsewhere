@@ -97,28 +97,60 @@ if [[ "${BUILT_BUILD}" != "${BUILD_NUMBER}" ]]; then
 fi
 echo "    bundle ID ${BUILT_BUNDLE_ID}, version ${BUILT_VERSION} (${BUILT_BUILD}) confirmed"
 
+echo "==> Re-signing embedded Sparkle.framework components inside-out"
+SPARKLE_FW="${APP_PATH}/Contents/Frameworks/Sparkle.framework"
+if [[ -d "${SPARKLE_FW}" ]]; then
+  SPARKLE_CURRENT="${SPARKLE_FW}/Versions/Current"
+  for xpc in "${SPARKLE_CURRENT}"/XPCServices/*.xpc; do
+    [[ -d "${xpc}" ]] || continue
+    codesign --force --sign "${SIGN_IDENTITY}" --options runtime --timestamp "${xpc}"
+  done
+  codesign --force --sign "${SIGN_IDENTITY}" --options runtime --timestamp "${SPARKLE_CURRENT}/Autoupdate"
+  codesign --force --sign "${SIGN_IDENTITY}" --options runtime --timestamp "${SPARKLE_CURRENT}/Updater.app"
+  codesign --force --sign "${SIGN_IDENTITY}" --options runtime --timestamp "${SPARKLE_FW}"
+  codesign --force --sign "${SIGN_IDENTITY}" --options runtime --timestamp \
+    --entitlements "OpenElsewhere/Resources/OpenElsewhere.entitlements" \
+    "${APP_PATH}"
+fi
+
 echo "==> Verifying the signature, team, and hardened runtime"
 codesign --verify --deep --strict --verbose=2 "${APP_PATH}"
 
-# Capture first, then match. Piping straight into `grep -q` under `pipefail`
-# fails spuriously: grep exits on the first match, closes the pipe, and
-# codesign dies of SIGPIPE, which pipefail then reports as pipeline failure.
-CODESIGN_INFO="$(codesign -dv --verbose=4 "${APP_PATH}" 2>&1 || true)"
-if ! printf '%s\n' "${CODESIGN_INFO}" | grep -q "flags=.*runtime"; then
-  echo "FAIL: hardened runtime is not enabled; notarization would be rejected." >&2
-  exit 1
+verify_signed_binary() {
+  local target="$1"
+  # Capture first, then match. Piping straight into `grep -q` under `pipefail`
+  # fails spuriously: grep exits on the first match, closes the pipe, and
+  # codesign dies of SIGPIPE, which pipefail then reports as pipeline failure.
+  local info
+  info="$(codesign -dv --verbose=4 "${target}" 2>&1 || true)"
+  if ! printf '%s\n' "${info}" | grep -q "flags=.*runtime"; then
+    echo "FAIL: hardened runtime is not enabled on ${target}; notarization would be rejected." >&2
+    exit 1
+  fi
+  if ! printf '%s\n' "${info}" | grep -q "^TeamIdentifier=${TEAM_ID}$"; then
+    echo "FAIL: ${target} signed with unexpected team (expected TeamIdentifier=${TEAM_ID})." >&2
+    printf '%s\n' "${info}" | grep -E "TeamIdentifier|Authority" >&2 || true
+    exit 1
+  fi
+  if ! printf '%s\n' "${info}" | grep -q "^Authority=Developer ID Application:.*(${TEAM_ID})$"; then
+    echo "FAIL: ${target} not signed with a Developer ID Application certificate for team ${TEAM_ID}." >&2
+    printf '%s\n' "${info}" | grep -E "TeamIdentifier|Authority" >&2 || true
+    exit 1
+  fi
+}
+
+verify_signed_binary "${APP_PATH}"
+if [[ -d "${SPARKLE_FW}" ]]; then
+  SPARKLE_CURRENT="${SPARKLE_FW}/Versions/Current"
+  for xpc in "${SPARKLE_CURRENT}"/XPCServices/*.xpc; do
+    [[ -d "${xpc}" ]] || continue
+    verify_signed_binary "${xpc}"
+  done
+  verify_signed_binary "${SPARKLE_CURRENT}/Autoupdate"
+  verify_signed_binary "${SPARKLE_CURRENT}/Updater.app"
+  verify_signed_binary "${SPARKLE_FW}"
 fi
-if ! printf '%s\n' "${CODESIGN_INFO}" | grep -q "^TeamIdentifier=${TEAM_ID}$"; then
-  echo "FAIL: signed with unexpected team (expected TeamIdentifier=${TEAM_ID})." >&2
-  printf '%s\n' "${CODESIGN_INFO}" | grep -E "TeamIdentifier|Authority" >&2 || true
-  exit 1
-fi
-if ! printf '%s\n' "${CODESIGN_INFO}" | grep -q "^Authority=Developer ID Application:.*(${TEAM_ID})$"; then
-  echo "FAIL: not signed with a Developer ID Application certificate for team ${TEAM_ID}." >&2
-  printf '%s\n' "${CODESIGN_INFO}" | grep -E "TeamIdentifier|Authority" >&2 || true
-  exit 1
-fi
-echo "    hardened runtime and Developer ID Application (${TEAM_ID}) confirmed"
+echo "    hardened runtime and Developer ID Application (${TEAM_ID}) confirmed on app and embedded Sparkle"
 
 echo "==> Building DMG"
 rm -f "${DMG_PATH}"

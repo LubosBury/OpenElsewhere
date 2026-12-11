@@ -4,6 +4,7 @@ import SwiftUI
 struct OpenElsewhereApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @StateObject private var routingEngine = RoutingEngine.shared
+    @StateObject private var updater = Updater.shared
 
     /// Read here, at launch, so the onboarding scene's launch behaviour can
     /// depend on it. `OnboardingView` writes the same key when it finishes.
@@ -13,6 +14,7 @@ struct OpenElsewhereApp: App {
         MenuBarExtra {
             MenuBarView()
                 .environmentObject(routingEngine)
+                .environmentObject(updater)
         } label: {
             // The fork glyph from the app icon, drawn as a template image so
             // the menu bar tints it for light/dark and for the highlighted
@@ -40,6 +42,7 @@ struct OpenElsewhereApp: App {
         Window("OpenElsewhere", id: "settings") {
             SettingsView()
                 .environmentObject(routingEngine)
+                .environmentObject(updater)
         }
         .defaultSize(width: 660, height: 540)
         .windowResizability(.contentMinSize)
