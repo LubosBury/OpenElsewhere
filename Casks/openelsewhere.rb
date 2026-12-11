@@ -14,6 +14,8 @@ cask "openelsewhere" do
 
   depends_on macos: ">= :tahoe"
 
+  auto_updates true
+
   app "OpenElsewhere.app"
 
   zap trash: [

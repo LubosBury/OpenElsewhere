@@ -29,7 +29,8 @@ I use Safari for personal browsing and separate profiles or browsers for work. I
 - 🪪 **Native browser-profile routing** — works out of the box for **Safari**, **Chromium-family browsers** (Chrome, Brave, Edge, Vivaldi, Opera, Arc, Dia), and **Firefox** — no helper scripts needed.
 - 📎 **Menu bar + settings window** — no dock icon, quick toggle, full rule editor.
 - 🎨 **Native look** — Liquid Glass design, adapts to light/dark mode with blue accents.
-- 🔒 **No network, no analytics** — your rules live in `UserDefaults` on your Mac. Nothing leaves your machine.
+- 🔄 **Automatic in-place updates** — powered by Sparkle 2 with EdDSA signature verification; no manual DMG re-downloading.
+- 🔒 **Private by default** — your rules live in `UserDefaults` on your Mac. OpenElsewhere contacts GitHub once a day to check for updates. No personal data is sent, and you can turn this off in Settings › About. No analytics, no telemetry.
 
 ---
 
@@ -99,6 +100,10 @@ Then in Xcode: **Product → Archive** (for a release build) or **⌘R** to run 
 5. Click **+ Add Rule** to create app-to-browser mappings. Use the **to** chip to limit a rule to sites, or pick **Any app** to send a site's links to one browser whatever app they come from. You can paste several sites at once, separated by commas.
 6. Optionally pick a **profile** from the combined destination menu (shown for Safari, Chromium browsers, and Firefox when 2+ profiles exist).
 
+### Automatic updates
+
+OpenElsewhere contacts GitHub once a day to check for updates. No personal data is sent. You can check manually at any time via **Check for Updates…** in the menu bar or **Settings › About**, and you can toggle **Automatically check for updates** or **Automatically download and install** in **Settings › About**.
+
 ### Permissions
 
 - **Automation** (Arc, Dia, and Safari profile tabs): the first time a link routes into Arc, Dia, or a Safari profile, macOS asks whether OpenElsewhere may control that browser. Click **OK** so links open in the right tab or profile window.
@@ -126,11 +131,13 @@ OpenElsewhere/
 ├── OpenElsewhereTests/                 # Unit tests (not hosted)
 ├── scripts/
 │   ├── build-dmg.sh                    # Build, sign, notarize, and staple a DMG
-│   └── release.sh                      # Preflight, build DMG, tag, and create GitHub release
+│   └── release.sh                      # Preflight, build DMG, update appcast, tag, and release
 └── OpenElsewhere/
     ├── Sources/
     │   ├── OpenElsewhereApp.swift      # @main + MenuBarExtra + Settings/Onboarding windows
     │   ├── AppDelegate.swift           # Apple Event → sender PID → route
+    │   ├── Updater.swift               # Sparkle 2 controller + gentle reminders delegate
+    │   ├── FeedURLOverride.swift       # Localhost-only appcast override for release testing
     │   ├── RoutingEngine.swift         # Rules, Firefox path migration, routing entry point
     │   ├── RuleResolver.swift          # Precedence: app + site → site → app
     │   ├── RuleStore.swift             # Two-key rule storage (older builds stay safe)

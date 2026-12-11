@@ -10,7 +10,9 @@ Your routing rules, your chosen default browser, your chosen browser profiles, a
 
 ## What the app sends
 
-Nothing. OpenElsewhere makes no network requests of its own — no analytics, no crash reporting, no telemetry.
+OpenElsewhere contacts GitHub once a day to check for updates (by fetching the release `appcast.xml` via Sparkle). No personal data is sent, and Sparkle's anonymous system profiling is disabled. You can turn off automatic update checks at any time in **Settings › About**.
+
+There is no analytics, no crash reporting, and no telemetry.
 
 ## URLs you open
 
