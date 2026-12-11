@@ -10,6 +10,7 @@ import SwiftUI
 /// routing changed here; the same state drives a smaller surface.
 struct SettingsView: View {
     @EnvironmentObject var routingEngine: RoutingEngine
+    @EnvironmentObject var updater: Updater
     @ObservedObject private var route = SettingsRoute.shared
 
     @SceneStorage("settingsTab") private var selectedTab: SettingsTab = .rules
@@ -552,16 +553,49 @@ struct SettingsView: View {
     private var aboutTab: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                Text(AppLinks.versionString)
-                    .font(OEFont.rowTitle)
-                    .foregroundStyle(t.textPrimary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(AppLinks.versionString)
+                        .font(OEFont.rowTitle)
+                        .foregroundStyle(t.textPrimary)
+                    Link("Release notes", destination: AppLinks.releaseNotes)
+                        .font(OEFont.link)
+                        .foregroundStyle(t.accent)
+                }
                 Spacer(minLength: 8)
-                Link("Release notes", destination: AppLinks.releaseNotes)
-                    .font(OEFont.button)
-                    .tracking(OEFont.labelTracking(11))
-                    .foregroundStyle(t.accent)
+                Button("Check for Updates…") {
+                    updater.checkForUpdates()
+                }
+                .buttonStyle(OESoftButtonStyle())
+                .disabled(!updater.canCheckForUpdates)
             }
             .oeInsetRow(t)
+
+            OEEyebrow(text: "Updates", theme: t)
+                .padding(.top, 4)
+
+            HStack(spacing: 12) {
+                rowText("Automatically check for updates",
+                        "Contacts GitHub once a day. No personal data is sent.")
+                Spacer(minLength: 8)
+                Toggle("", isOn: $updater.automaticallyChecksForUpdates)
+                    .toggleStyle(OESwitchStyle(glows: false, labelGap: 0))
+                    .labelsHidden()
+                    .accessibilityLabel("Automatically check for updates")
+            }
+            .oeInsetRow(t)
+
+            HStack(spacing: 12) {
+                rowText("Automatically download and install",
+                        "Downloads updates in the background and installs them on quit.")
+                Spacer(minLength: 8)
+                Toggle("", isOn: $updater.automaticallyDownloadsUpdates)
+                    .toggleStyle(OESwitchStyle(glows: false, labelGap: 0))
+                    .labelsHidden()
+                    .disabled(!updater.allowsAutomaticUpdates)
+                    .accessibilityLabel("Automatically download and install")
+            }
+            .oeInsetRow(t)
+            .opacity(updater.allowsAutomaticUpdates ? 1 : 0.5)
 
             supportRow
 

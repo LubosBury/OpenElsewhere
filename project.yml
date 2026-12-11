@@ -14,6 +14,11 @@ configs:
   Debug: debug
   Release: release
 
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: "2.10.1"
+
 # Declared here, not left as hand-made files in xcshareddata: `xcodegen
 # generate` rewrites the project and removes schemes it does not know about,
 # and scripts/build-dmg.sh invokes `xcodebuild -scheme OpenElsewhere`.
@@ -45,6 +50,8 @@ targets:
       # silently dropped, which is why the app shipped with no icon. Asset
       # catalogs listed under `sources` land in the Resources build phase.
       - OpenElsewhere/Resources/Assets.xcassets
+    dependencies:
+      - package: Sparkle
     info:
       path: OpenElsewhere/Resources/Info.plist
       properties:
@@ -53,6 +60,10 @@ targets:
         LSUIElement: true
         ITSAppUsesNonExemptEncryption: false
         NSAppleEventsUsageDescription: "OpenElsewhere uses automation to open links as new tabs in your browser's existing window (instead of popup windows)."
+        SUFeedURL: "https://github.com/LubosBury/OpenElsewhere/releases/latest/download/appcast.xml"
+        SUPublicEDKey: "REPLACE_WITH_PUBLIC_KEY"
+        SUEnableAutomaticChecks: true
+        SUScheduledCheckInterval: 86400
         CFBundleURLTypes:
           - CFBundleURLName: "Web URL"
             CFBundleURLSchemes:
@@ -114,6 +125,7 @@ targets:
       - OpenElsewhere/Sources/FirefoxProfileParser.swift
       - OpenElsewhere/Sources/SafariProfileParser.swift
       - OpenElsewhere/Sources/SandboxMigration.swift
+      - OpenElsewhere/Sources/FeedURLOverride.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

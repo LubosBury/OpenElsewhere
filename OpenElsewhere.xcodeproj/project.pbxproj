@@ -10,6 +10,7 @@
 		00418C139C24BD9DEC881C5D /* FirefoxProfileParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAA339B7649B1EA5BE2BCE7F /* FirefoxProfileParserTests.swift */; };
 		008824DE8A6E35B6AF97C8ED /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = F52E2CAADA3308A79A640A7C /* DesignSystem.swift */; };
 		02BD54CB5C8DAA9E7EB2494B /* SiteHostTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC2C6D2A4AF6B730DC0DEF9B /* SiteHostTests.swift */; };
+		07155B68FCD892F220EF64D0 /* Updater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D9A60F6C2CB2A1710D5BC73 /* Updater.swift */; };
 		09995F95B0D6CB59CC908348 /* BrowserDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 252A03BBDB535BAD423B5947 /* BrowserDiscovery.swift */; };
 		0B775174E675C5ACE4307AB1 /* AppPickerPopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46BDCF716A4BBB6760A2A033 /* AppPickerPopover.swift */; };
 		1311D6F4E9A1D22D259A463A /* SafariProfileParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AFFBEF72B07715DC7F9E264 /* SafariProfileParserTests.swift */; };
@@ -18,6 +19,7 @@
 		1E520886E0CD4BCBDE6DB27B /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55635AC5DF95D7D006175EB9 /* AppDelegate.swift */; };
 		1E7B93C38DB9C57822A4A505 /* CompassLogo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 699E6900CDFE204DA58DEC82 /* CompassLogo.swift */; };
 		25C32CEB6936062CD062CE7B /* SetupTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = C01BDEDDA4103E23D84F3D0C /* SetupTask.swift */; };
+		27523F8D8112E37B006C1ED4 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 492124617F8148ACA96615A0 /* Sparkle */; };
 		288DCB59AE0C9A22ADA52DFF /* RuleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49231AF2D232B801BDDB314C /* RuleStore.swift */; };
 		30E3E0626F49CBFC23DBECD8 /* AppLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B42153094A795EA71A18B2B /* AppLinks.swift */; };
 		3343231F545A9B527DCC3360 /* LaunchAtLogin.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECA89A1F066EC4BECB89303E /* LaunchAtLogin.swift */; };
@@ -30,10 +32,13 @@
 		709E3F71614D92A24D1FC492 /* SafariProfileParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CD53860939B127FC794D0D7 /* SafariProfileParser.swift */; };
 		743E2F04AB1E888E21365A57 /* SafariAccessibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7899F7B34D1022D38E62021 /* SafariAccessibility.swift */; };
 		7882673E4F8CA31B184B2773 /* SandboxMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = C426F34194188AA632BC152F /* SandboxMigration.swift */; };
+		790F88D2EFB84331C4DCB62D /* FeedURLOverride.swift in Sources */ = {isa = PBXBuildFile; fileRef = E01FA4DD4AE0FC6F6B15DEE6 /* FeedURLOverride.swift */; };
 		7BD75A26D0F493DC43001197 /* Destination.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B1E9F38B1D3090B35FE6D63 /* Destination.swift */; };
 		816BF6D5777894EF0AA50A6C /* RoutingRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4037E4D349E09E7019ECC06C /* RoutingRuleTests.swift */; };
 		85BA110EDEEB094017ADFE67 /* SandboxMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = C426F34194188AA632BC152F /* SandboxMigration.swift */; };
+		98E4D762C74F25CDC0B04FE0 /* FeedURLOverride.swift in Sources */ = {isa = PBXBuildFile; fileRef = E01FA4DD4AE0FC6F6B15DEE6 /* FeedURLOverride.swift */; };
 		998EAD9A3E9E8D0C23334CF5 /* RuleResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33935F552324B594BB0489DF /* RuleResolver.swift */; };
+		99B8B59543AAACC6EC1A08D7 /* FeedURLOverrideTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2604014E759BEBFEBE7C27FE /* FeedURLOverrideTests.swift */; };
 		9B35AE6B425D1E5B668BCE47 /* SiteHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5BCDDFE6BB4EFCB954AB2DA /* SiteHost.swift */; };
 		9F752D5C81B1803CE34EF414 /* SettingsRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8629B3D6DB431518511B08A7 /* SettingsRoute.swift */; };
 		A07F41AB76A8225211CE4243 /* SandboxMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3FFA8149EE5551FF97D61A7 /* SandboxMigrationTests.swift */; };
@@ -56,6 +61,7 @@
 /* Begin PBXFileReference section */
 		212753A134B91F8A8E85EBDC /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		252A03BBDB535BAD423B5947 /* BrowserDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserDiscovery.swift; sourceTree = "<group>"; };
+		2604014E759BEBFEBE7C27FE /* FeedURLOverrideTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedURLOverrideTests.swift; sourceTree = "<group>"; };
 		295DE763460BC6FF45DD0E90 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		2963FDFF701039282BEEB093 /* RuleResolverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuleResolverTests.swift; sourceTree = "<group>"; };
 		2AFFBEF72B07715DC7F9E264 /* SafariProfileParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariProfileParserTests.swift; sourceTree = "<group>"; };
@@ -77,6 +83,7 @@
 		6B42153094A795EA71A18B2B /* AppLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLinks.swift; sourceTree = "<group>"; };
 		6CD53860939B127FC794D0D7 /* SafariProfileParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariProfileParser.swift; sourceTree = "<group>"; };
 		78F2A9039CC7EDD7C4BEFD17 /* AppPickerModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPickerModelTests.swift; sourceTree = "<group>"; };
+		7D9A60F6C2CB2A1710D5BC73 /* Updater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updater.swift; sourceTree = "<group>"; };
 		8629B3D6DB431518511B08A7 /* SettingsRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsRoute.swift; sourceTree = "<group>"; };
 		8C8761A367CA7D4A3E4A4D39 /* OpenElsewhereTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OpenElsewhereTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9B940F3360E493EF1E8BFB6C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -87,6 +94,7 @@
 		C1325F090AE64D9D3AC9CA20 /* FirefoxProfileParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirefoxProfileParser.swift; sourceTree = "<group>"; };
 		C2B0119C80BF6D201764A5AE /* RoutingEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutingEngine.swift; sourceTree = "<group>"; };
 		C426F34194188AA632BC152F /* SandboxMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SandboxMigration.swift; sourceTree = "<group>"; };
+		E01FA4DD4AE0FC6F6B15DEE6 /* FeedURLOverride.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedURLOverride.swift; sourceTree = "<group>"; };
 		E3FFA8149EE5551FF97D61A7 /* SandboxMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SandboxMigrationTests.swift; sourceTree = "<group>"; };
 		ECA89A1F066EC4BECB89303E /* LaunchAtLogin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchAtLogin.swift; sourceTree = "<group>"; };
 		F52E2CAADA3308A79A640A7C /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
@@ -94,11 +102,23 @@
 		F7899F7B34D1022D38E62021 /* SafariAccessibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariAccessibility.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
+/* Begin PBXFrameworksBuildPhase section */
+		D3C9A7444BAA2EB8371F96FB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				27523F8D8112E37B006C1ED4 /* Sparkle in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
 /* Begin PBXGroup section */
 		58ADB10D145C29756778001F /* OpenElsewhereTests */ = {
 			isa = PBXGroup;
 			children = (
 				78F2A9039CC7EDD7C4BEFD17 /* AppPickerModelTests.swift */,
+				2604014E759BEBFEBE7C27FE /* FeedURLOverrideTests.swift */,
 				BAA339B7649B1EA5BE2BCE7F /* FirefoxProfileParserTests.swift */,
 				4037E4D349E09E7019ECC06C /* RoutingRuleTests.swift */,
 				2963FDFF701039282BEEB093 /* RuleResolverTests.swift */,
@@ -123,6 +143,7 @@
 				699E6900CDFE204DA58DEC82 /* CompassLogo.swift */,
 				F52E2CAADA3308A79A640A7C /* DesignSystem.swift */,
 				2B1E9F38B1D3090B35FE6D63 /* Destination.swift */,
+				E01FA4DD4AE0FC6F6B15DEE6 /* FeedURLOverride.swift */,
 				C1325F090AE64D9D3AC9CA20 /* FirefoxProfileParser.swift */,
 				ECA89A1F066EC4BECB89303E /* LaunchAtLogin.swift */,
 				57363341694DBEA8459933CB /* MenuBarView.swift */,
@@ -140,6 +161,7 @@
 				C01BDEDDA4103E23D84F3D0C /* SetupTask.swift */,
 				F5BCDDFE6BB4EFCB954AB2DA /* SiteHost.swift */,
 				5A747D8F96B1859BD5A73419 /* SiteListPopover.swift */,
+				7D9A60F6C2CB2A1710D5BC73 /* Updater.swift */,
 			);
 			name = Sources;
 			path = OpenElsewhere/Sources;
@@ -199,6 +221,7 @@
 			buildPhases = (
 				4905C8A27B70F4AFB32F8305 /* Sources */,
 				C6761BFEFDC5280FC8A9F150 /* Resources */,
+				D3C9A7444BAA2EB8371F96FB /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -206,6 +229,7 @@
 			);
 			name = OpenElsewhere;
 			packageProductDependencies = (
+				492124617F8148ACA96615A0 /* Sparkle */,
 			);
 			productName = OpenElsewhere;
 			productReference = 5ED751B65F68B596CA7FD8BC /* OpenElsewhere.app */;
@@ -237,6 +261,9 @@
 			);
 			mainGroup = 951C4E0FC879600E6A1B7BB0;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				7A77B581C41D73ECB9CE01F4 /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = FA3A443D66EF0C038C46ECBC /* Products */;
 			projectDirPath = "";
@@ -274,6 +301,7 @@
 				1E7B93C38DB9C57822A4A505 /* CompassLogo.swift in Sources */,
 				008824DE8A6E35B6AF97C8ED /* DesignSystem.swift in Sources */,
 				7BD75A26D0F493DC43001197 /* Destination.swift in Sources */,
+				98E4D762C74F25CDC0B04FE0 /* FeedURLOverride.swift in Sources */,
 				B8BD8A982B5BAA5B47D3AAA4 /* FirefoxProfileParser.swift in Sources */,
 				3343231F545A9B527DCC3360 /* LaunchAtLogin.swift in Sources */,
 				C598A15907F217EB9568D03D /* MenuBarView.swift in Sources */,
@@ -291,6 +319,7 @@
 				25C32CEB6936062CD062CE7B /* SetupTask.swift in Sources */,
 				9B35AE6B425D1E5B668BCE47 /* SiteHost.swift in Sources */,
 				1527B3BE383F45738862BB54 /* SiteListPopover.swift in Sources */,
+				07155B68FCD892F220EF64D0 /* Updater.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -300,6 +329,8 @@
 			files = (
 				B2F872957C8350D73B868C4E /* AppPickerModel.swift in Sources */,
 				369EE146A14ABF6BE715763F /* AppPickerModelTests.swift in Sources */,
+				790F88D2EFB84331C4DCB62D /* FeedURLOverride.swift in Sources */,
+				99B8B59543AAACC6EC1A08D7 /* FeedURLOverrideTests.swift in Sources */,
 				E65871A86DE68CAC38A72FB4 /* FirefoxProfileParser.swift in Sources */,
 				00418C139C24BD9DEC881C5D /* FirefoxProfileParserTests.swift in Sources */,
 				3CF38B6B655CDE61E6F62247 /* Models.swift in Sources */,
@@ -568,6 +599,25 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		7A77B581C41D73ECB9CE01F4 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.10.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		492124617F8148ACA96615A0 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7A77B581C41D73ECB9CE01F4 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 658B435AFBD9F5EECBDE190C /* Project object */;
 }

@@ -23,6 +23,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         )
     }
 
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Ensure Sparkle starts at launch even when the menu bar panel or
+        // Settings window is never opened, so scheduled checks run in the background.
+        _ = Updater.shared
+    }
+
     @objc func handleGetURL(event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         // NSAppleEventManager dispatches on the main thread; assert the
         // isolation so the `@MainActor`-isolated RoutingEngine singleton is

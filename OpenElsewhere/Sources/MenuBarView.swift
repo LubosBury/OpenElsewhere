@@ -11,6 +11,7 @@ import SwiftUI
 /// the two actions that should close it do so explicitly.
 struct MenuBarView: View {
     @EnvironmentObject var routingEngine: RoutingEngine
+    @EnvironmentObject var updater: Updater
     @Environment(\.openWindow) private var openWindow
     @Environment(\.colorScheme) private var scheme
 
@@ -57,6 +58,11 @@ struct MenuBarView: View {
                 dismissPanel()
             }
             .keyboardShortcut(",", modifiers: .command)
+
+            actionRow("Check for Updates…", disabled: !updater.canCheckForUpdates) {
+                dismissPanel()
+                updater.checkForUpdates()
+            }
 
             actionRow("Quit OpenElsewhere", shortcut: "⌘Q") {
                 NSApp.terminate(nil)
@@ -133,28 +139,33 @@ struct MenuBarView: View {
     }
 
     private func actionRow(_ title: String,
-                           shortcut: String,
+                           shortcut: String? = nil,
+                           disabled: Bool = false,
                            action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Text(title)
                     .foregroundStyle(t.textPrimary)
                 Spacer(minLength: 8)
-                Text(shortcut)
-                    .font(OEFont.shortcut)
-                    .foregroundStyle(t.textTertiary)
+                if let shortcut {
+                    Text(shortcut)
+                        .font(OEFont.shortcut)
+                        .foregroundStyle(t.textTertiary)
+                }
             }
             .font(OEFont.menuRow)
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .background(
                 RoundedRectangle(cornerRadius: OE.Radius.menuRow, style: .continuous)
-                    .fill(hoveredRow == title ? t.surfaceControl : .clear)
+                    .fill(!disabled && hoveredRow == title ? t.surfaceControl : .clear)
             )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hoveredRow = $0 ? title : nil }
+        .disabled(disabled)
+        .opacity(disabled ? 0.45 : 1)
+        .onHover { hoveredRow = ($0 && !disabled) ? title : nil }
     }
 
     /// `.window`-style `MenuBarExtra` hosts its content in a private `NSPanel`
