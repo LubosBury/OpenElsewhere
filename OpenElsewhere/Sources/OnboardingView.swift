@@ -192,8 +192,6 @@ struct OnboardingView: View {
             // expectation that the request is coming.
             automationPermissionDenied = false
             advance()
-        case .profileHelper:
-            advance()
         case .firstRule:
             // Hand the intent to Settings rather than mutating rules here: the
             // Rules tab has to be showing for the new row to make any sense.
@@ -236,7 +234,6 @@ struct OnboardingView: View {
     private func currentConditions() -> SetupConditions {
         SetupConditions(isHandlingLinks: DefaultBrowser.isHandlingLinks,
                         automationPermissionDenied: automationPermissionDenied,
-                        profileHelperInstalled: ProfileRoutingHelper.isInstalled,
                         hasRules: !routingEngine.rules.isEmpty)
     }
 }

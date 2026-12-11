@@ -16,8 +16,6 @@ import Foundation
 ///   receive a URL through LaunchServices they open it in a detached popup
 ///   ("Little Arc") rather than a tab. A single AppleScript event asking for a
 ///   new tab in the front window is the only way to get the expected behaviour.
-///   Under the App Store build this relies on the
-///   `com.apple.security.temporary-exception.apple-events` entitlement.
 ///
 /// - **Firefox**: handles multi-launch gracefully via its own remote protocol.
 ///
@@ -45,8 +43,6 @@ enum BrowserLauncher {
     /// AppleScript. Hardcoding these defends against a malicious app that
     /// registers a conflicting bundle ID with a hostile `CFBundleName`: the
     /// name is never read from disk, only sourced from this trusted map.
-    /// This list must stay in sync with the `temporary-exception.apple-events`
-    /// array in `OpenElsewhere-AppStore.entitlements`.
     /// `nonisolated` so the setup-prompt copy, which is not main-actor bound,
     /// can read it. It is an immutable table of `Sendable` values.
     nonisolated private static let knownScriptingNames: [String: String] = [
@@ -160,24 +156,12 @@ enum BrowserLauncher {
     ///
     /// Chromium and Firefox treat a second launch carrying arguments as
     /// "forward these to the running instance over IPC", which is how profile
-    /// targeting works. Two routes reach that:
+    /// targeting works. Invoked via `NSWorkspace.openApplication` with
+    /// `createsNewApplicationInstance`.
     ///
-    /// - **Unsandboxed (Developer ID):** `NSWorkspace.openApplication` with
-    ///   `createsNewApplicationInstance`.
-    /// - **Sandboxed (App Store):** the sandbox silently drops
-    ///   `configuration.arguments` — the browser launches with nothing, and
-    ///   `openApplication` *still* reports success, so its return value cannot
-    ///   be trusted. We never take that route when sandboxed, and go through
-    ///   the user-installed helper script instead.
-    ///
-    /// Returns `false` when no profile-capable route is available, so the
-    /// caller can degrade to a plain open.
+    /// Returns `false` if launching fails, so the caller can degrade to a plain
+    /// open.
     private static func launchWithProfile(appURL: URL, arguments: [String]) async -> Bool {
-        guard Capabilities.canPassLaunchArguments else {
-            guard let executable = Bundle(url: appURL)?.executableURL else { return false }
-            return await ProfileRoutingHelper.launch(executable: executable, arguments: arguments)
-        }
-
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.createsNewApplicationInstance = true
         configuration.activates = true
@@ -193,8 +177,7 @@ enum BrowserLauncher {
     }
 
     /// Hand the URL to LaunchServices for the given app. This is the universal
-    /// fallback: no profile targeting, but it always delivers the URL, and it
-    /// works identically sandboxed and unsandboxed.
+    /// fallback: no profile targeting, but it always delivers the URL.
     private static func openURL(_ url: URL, inAppAt appURL: URL) async {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true

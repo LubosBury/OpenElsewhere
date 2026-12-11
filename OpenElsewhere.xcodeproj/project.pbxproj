@@ -14,7 +14,6 @@
 		18B3D51EEE76E4145A4A1DCD /* BrowserLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65B67CD0C27D22BDA49B4B7A /* BrowserLauncher.swift */; };
 		1E520886E0CD4BCBDE6DB27B /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55635AC5DF95D7D006175EB9 /* AppDelegate.swift */; };
 		1E7B93C38DB9C57822A4A505 /* CompassLogo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 699E6900CDFE204DA58DEC82 /* CompassLogo.swift */; };
-		20537135DF6979D986DC32EF /* HelperScriptSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD6A89ACD117650F92832B66 /* HelperScriptSheet.swift */; };
 		25C32CEB6936062CD062CE7B /* SetupTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = C01BDEDDA4103E23D84F3D0C /* SetupTask.swift */; };
 		288DCB59AE0C9A22ADA52DFF /* RuleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49231AF2D232B801BDDB314C /* RuleStore.swift */; };
 		30E3E0626F49CBFC23DBECD8 /* AppLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B42153094A795EA71A18B2B /* AppLinks.swift */; };
@@ -22,17 +21,14 @@
 		3CF38B6B655CDE61E6F62247 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 212753A134B91F8A8E85EBDC /* Models.swift */; };
 		3F20B3350B9945231BC43232 /* RuleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49231AF2D232B801BDDB314C /* RuleStore.swift */; };
 		4416464828A0AAAE21EFDA67 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 295DE763460BC6FF45DD0E90 /* OnboardingView.swift */; };
-		476924D198593795650C021E /* TipJar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7DA00BB47E16C0565A0FCF9 /* TipJar.swift */; };
 		4C974C77D33F875A8DAC0792 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3436BF9AA0A7EB32CAA77AA9 /* SettingsView.swift */; };
 		5C259EC3656ED93E52CC9BD5 /* RuleStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33C3A95B5C94C09D2F02A803 /* RuleStoreTests.swift */; };
 		7BD75A26D0F493DC43001197 /* Destination.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B1E9F38B1D3090B35FE6D63 /* Destination.swift */; };
 		816BF6D5777894EF0AA50A6C /* RoutingRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4037E4D349E09E7019ECC06C /* RoutingRuleTests.swift */; };
-		89BB9B2AE57F5563A7B9A4DC /* Capabilities.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B648F5D2210D90D67F1A4E1 /* Capabilities.swift */; };
 		998EAD9A3E9E8D0C23334CF5 /* RuleResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33935F552324B594BB0489DF /* RuleResolver.swift */; };
 		9B35AE6B425D1E5B668BCE47 /* SiteHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5BCDDFE6BB4EFCB954AB2DA /* SiteHost.swift */; };
 		9F752D5C81B1803CE34EF414 /* SettingsRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8629B3D6DB431518511B08A7 /* SettingsRoute.swift */; };
 		AAC1E0B96FB3559327142D45 /* RuleResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33935F552324B594BB0489DF /* RuleResolver.swift */; };
-		B42ED686DA42B9CF53001A28 /* ProfileRoutingHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3154F819A61BBB193FB5D58 /* ProfileRoutingHelper.swift */; };
 		B7780BE550B8DCCD9968431D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9B940F3360E493EF1E8BFB6C /* Assets.xcassets */; };
 		B97875E460B28CC78B68F522 /* BrowserProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51FE9FAE2FA94FCAC0744FE3 /* BrowserProfile.swift */; };
 		BA5ADFC69131FA624810F10A /* RuleResolverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2963FDFF701039282BEEB093 /* RuleResolverTests.swift */; };
@@ -59,7 +55,6 @@
 		55635AC5DF95D7D006175EB9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		57363341694DBEA8459933CB /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarView.swift; sourceTree = "<group>"; };
 		5A747D8F96B1859BD5A73419 /* SiteListPopover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteListPopover.swift; sourceTree = "<group>"; };
-		5B648F5D2210D90D67F1A4E1 /* Capabilities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Capabilities.swift; sourceTree = "<group>"; };
 		5ED751B65F68B596CA7FD8BC /* OpenElsewhere.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OpenElsewhere.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		65B67CD0C27D22BDA49B4B7A /* BrowserLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserLauncher.swift; sourceTree = "<group>"; };
 		699E6900CDFE204DA58DEC82 /* CompassLogo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompassLogo.swift; sourceTree = "<group>"; };
@@ -67,12 +62,9 @@
 		8629B3D6DB431518511B08A7 /* SettingsRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsRoute.swift; sourceTree = "<group>"; };
 		8C8761A367CA7D4A3E4A4D39 /* OpenElsewhereTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OpenElsewhereTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9B940F3360E493EF1E8BFB6C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		B7DA00BB47E16C0565A0FCF9 /* TipJar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TipJar.swift; sourceTree = "<group>"; };
 		BC2C6D2A4AF6B730DC0DEF9B /* SiteHostTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteHostTests.swift; sourceTree = "<group>"; };
 		C01BDEDDA4103E23D84F3D0C /* SetupTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupTask.swift; sourceTree = "<group>"; };
 		C2B0119C80BF6D201764A5AE /* RoutingEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutingEngine.swift; sourceTree = "<group>"; };
-		C3154F819A61BBB193FB5D58 /* ProfileRoutingHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileRoutingHelper.swift; sourceTree = "<group>"; };
-		DD6A89ACD117650F92832B66 /* HelperScriptSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelperScriptSheet.swift; sourceTree = "<group>"; };
 		ECA89A1F066EC4BECB89303E /* LaunchAtLogin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchAtLogin.swift; sourceTree = "<group>"; };
 		F52E2CAADA3308A79A640A7C /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
 		F5BCDDFE6BB4EFCB954AB2DA /* SiteHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteHost.swift; sourceTree = "<group>"; };
@@ -98,17 +90,14 @@
 				252A03BBDB535BAD423B5947 /* BrowserDiscovery.swift */,
 				65B67CD0C27D22BDA49B4B7A /* BrowserLauncher.swift */,
 				51FE9FAE2FA94FCAC0744FE3 /* BrowserProfile.swift */,
-				5B648F5D2210D90D67F1A4E1 /* Capabilities.swift */,
 				699E6900CDFE204DA58DEC82 /* CompassLogo.swift */,
 				F52E2CAADA3308A79A640A7C /* DesignSystem.swift */,
 				2B1E9F38B1D3090B35FE6D63 /* Destination.swift */,
-				DD6A89ACD117650F92832B66 /* HelperScriptSheet.swift */,
 				ECA89A1F066EC4BECB89303E /* LaunchAtLogin.swift */,
 				57363341694DBEA8459933CB /* MenuBarView.swift */,
 				212753A134B91F8A8E85EBDC /* Models.swift */,
 				295DE763460BC6FF45DD0E90 /* OnboardingView.swift */,
 				44B5F29AEBBDB6636B935E97 /* OpenElsewhereApp.swift */,
-				C3154F819A61BBB193FB5D58 /* ProfileRoutingHelper.swift */,
 				C2B0119C80BF6D201764A5AE /* RoutingEngine.swift */,
 				33935F552324B594BB0489DF /* RuleResolver.swift */,
 				49231AF2D232B801BDDB314C /* RuleStore.swift */,
@@ -117,7 +106,6 @@
 				C01BDEDDA4103E23D84F3D0C /* SetupTask.swift */,
 				F5BCDDFE6BB4EFCB954AB2DA /* SiteHost.swift */,
 				5A747D8F96B1859BD5A73419 /* SiteListPopover.swift */,
-				B7DA00BB47E16C0565A0FCF9 /* TipJar.swift */,
 			);
 			name = Sources;
 			path = OpenElsewhere/Sources;
@@ -247,17 +235,14 @@
 				09995F95B0D6CB59CC908348 /* BrowserDiscovery.swift in Sources */,
 				18B3D51EEE76E4145A4A1DCD /* BrowserLauncher.swift in Sources */,
 				B97875E460B28CC78B68F522 /* BrowserProfile.swift in Sources */,
-				89BB9B2AE57F5563A7B9A4DC /* Capabilities.swift in Sources */,
 				1E7B93C38DB9C57822A4A505 /* CompassLogo.swift in Sources */,
 				008824DE8A6E35B6AF97C8ED /* DesignSystem.swift in Sources */,
 				7BD75A26D0F493DC43001197 /* Destination.swift in Sources */,
-				20537135DF6979D986DC32EF /* HelperScriptSheet.swift in Sources */,
 				3343231F545A9B527DCC3360 /* LaunchAtLogin.swift in Sources */,
 				C598A15907F217EB9568D03D /* MenuBarView.swift in Sources */,
 				E1C5FD4C4152B30DCA526537 /* Models.swift in Sources */,
 				4416464828A0AAAE21EFDA67 /* OnboardingView.swift in Sources */,
 				E3B1DDB8CF1553F726791294 /* OpenElsewhereApp.swift in Sources */,
-				B42ED686DA42B9CF53001A28 /* ProfileRoutingHelper.swift in Sources */,
 				D952A5109B521F13C67B114E /* RoutingEngine.swift in Sources */,
 				998EAD9A3E9E8D0C23334CF5 /* RuleResolver.swift in Sources */,
 				3F20B3350B9945231BC43232 /* RuleStore.swift in Sources */,
@@ -266,7 +251,6 @@
 				25C32CEB6936062CD062CE7B /* SetupTask.swift in Sources */,
 				9B35AE6B425D1E5B668BCE47 /* SiteHost.swift in Sources */,
 				1527B3BE383F45738862BB54 /* SiteListPopover.swift in Sources */,
-				476924D198593795650C021E /* TipJar.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -288,62 +272,6 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		1603A54FBCB5698F7F4A835A /* ReleaseAppStore */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ALWAYS_SEARCH_USER_PATHS = NO;
-				CLANG_ANALYZER_NONNULL = YES;
-				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
-				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
-				CLANG_CXX_LIBRARY = "libc++";
-				CLANG_ENABLE_MODULES = YES;
-				CLANG_ENABLE_OBJC_ARC = YES;
-				CLANG_ENABLE_OBJC_WEAK = YES;
-				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
-				CLANG_WARN_BOOL_CONVERSION = YES;
-				CLANG_WARN_COMMA = YES;
-				CLANG_WARN_CONSTANT_CONVERSION = YES;
-				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
-				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
-				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
-				CLANG_WARN_EMPTY_BODY = YES;
-				CLANG_WARN_ENUM_CONVERSION = YES;
-				CLANG_WARN_INFINITE_RECURSION = YES;
-				CLANG_WARN_INT_CONVERSION = YES;
-				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
-				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
-				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
-				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
-				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
-				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
-				CLANG_WARN_STRICT_PROTOTYPES = YES;
-				CLANG_WARN_SUSPICIOUS_MOVE = YES;
-				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
-				CLANG_WARN_UNREACHABLE_CODE = YES;
-				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				COPY_PHASE_STRIP = NO;
-				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				ENABLE_NS_ASSERTIONS = NO;
-				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				GCC_C_LANGUAGE_STANDARD = gnu11;
-				GCC_NO_COMMON_BLOCKS = YES;
-				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
-				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
-				GCC_WARN_UNDECLARED_SELECTOR = YES;
-				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
-				GCC_WARN_UNUSED_FUNCTION = YES;
-				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MTL_ENABLE_DEBUG_INFO = NO;
-				MTL_FAST_MATH = YES;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = macosx;
-				SWIFT_COMPILATION_MODE = wholemodule;
-				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				SWIFT_VERSION = 5.0;
-			};
-			name = ReleaseAppStore;
-		};
 		42877171D3E41299EC94169B /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -447,26 +375,6 @@
 			};
 			name = Release;
 		};
-		6AA2F5DD64FBB6AD85563465 /* ReleaseAppStore */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
-				CODE_SIGN_IDENTITY = "-";
-				CODE_SIGN_STYLE = Manual;
-				COMBINE_HIDPI_IMAGES = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/../Frameworks",
-					"@loader_path/../Frameworks",
-				);
-				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.openelsewhere.tests;
-				SDKROOT = macosx;
-				SWIFT_VERSION = 5.9;
-			};
-			name = ReleaseAppStore;
-		};
 		B76AD6D306B2360BB901E78B /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -557,34 +465,6 @@
 			};
 			name = Debug;
 		};
-		E3B1BE5F3D7716034839FAC5 /* ReleaseAppStore */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
-				CODE_SIGN_ENTITLEMENTS = "OpenElsewhere/Resources/OpenElsewhere-AppStore.entitlements";
-				CODE_SIGN_IDENTITY = "Apple Distribution";
-				CODE_SIGN_STYLE = Manual;
-				COMBINE_HIDPI_IMAGES = YES;
-				DEAD_CODE_STRIPPING = YES;
-				DEVELOPMENT_TEAM = 78QQBJB52G;
-				ENABLE_HARDENED_RUNTIME = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				INFOPLIST_FILE = OpenElsewhere/Resources/Info.plist;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/../Frameworks",
-				);
-				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.openelsewhere.app;
-				PRODUCT_NAME = OpenElsewhere;
-				SDKROOT = macosx;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = APP_STORE;
-				SWIFT_VERSION = 5.9;
-			};
-			name = ReleaseAppStore;
-		};
 		EE8AE534ABC777CAA5DF9767 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -613,7 +493,6 @@
 			buildConfigurations = (
 				EE8AE534ABC777CAA5DF9767 /* Debug */,
 				4D3AB021D536AF7B12D64728 /* Release */,
-				6AA2F5DD64FBB6AD85563465 /* ReleaseAppStore */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
@@ -623,7 +502,6 @@
 			buildConfigurations = (
 				473FD2DE09E3C647C3519DAB /* Debug */,
 				B76AD6D306B2360BB901E78B /* Release */,
-				E3B1BE5F3D7716034839FAC5 /* ReleaseAppStore */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
@@ -633,7 +511,6 @@
 			buildConfigurations = (
 				D2B31A054F8F3FBDFAF13C88 /* Debug */,
 				42877171D3E41299EC94169B /* Release */,
-				1603A54FBCB5698F7F4A835A /* ReleaseAppStore */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
