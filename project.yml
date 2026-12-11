@@ -61,7 +61,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSAppleEventsUsageDescription: "OpenElsewhere uses automation to open links as new tabs in your browser's existing window (instead of popup windows)."
         SUFeedURL: "https://github.com/LubosBury/OpenElsewhere/releases/latest/download/appcast.xml"
-        SUPublicEDKey: "REPLACE_WITH_PUBLIC_KEY"
+        SUPublicEDKey: "e+Gc4EVIMeCgISVkqb/YJzarClmAQ5VE5CuEuPHqGcM="
         SUEnableAutomaticChecks: true
         SUScheduledCheckInterval: 86400
         CFBundleURLTypes:
