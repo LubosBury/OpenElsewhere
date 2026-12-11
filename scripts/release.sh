@@ -11,12 +11,15 @@
 # What it does:
 #   1. Preflight checks (on main, clean tree, up to date with origin/main,
 #      tag v<version> unused, gh auth ok, Developer ID identity present,
-#      notarytool keychain profile reachable).
+#      notarytool keychain profile reachable, SUPublicEDKey configured).
 #   2. Builds, signs, notarizes, and staples build/OpenElsewhere-<version>.dmg.
 #   3. Copies the DMG to build/OpenElsewhere.dmg (stable landing-page asset).
-#   4. Creates and pushes annotated tag v<version>.
-#   5. Creates the GitHub Release attaching both DMGs.
-#   6. Prints the SHA256 for the optional Homebrew cask bump.
+#   4. Downloads Sparkle CLI tools (cached in build/sparkle/), fetches the
+#      previous appcast.xml if one exists, updates & signs build/updates/appcast.xml
+#      with the login keychain EdDSA key, and validates the new entry.
+#   5. Creates and pushes annotated tag v<version>.
+#   6. Creates the GitHub Release attaching both DMGs and appcast.xml.
+#   7. Prints the SHA256 for the optional Homebrew cask bump.
 
 set -euo pipefail
 
@@ -35,12 +38,18 @@ fi
 TAG="v${VERSION}"
 TEAM_ID="${TEAM_ID:-78QQBJB52G}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-purser-notary}"
+SPARKLE_VERSION="${SPARKLE_VERSION:-2.10.1}"
+SPARKLE_DIR="build/sparkle"
+SPARKLE_GENERATE_APPCAST="${SPARKLE_DIR}/bin/generate_appcast"
+UPDATES_DIR="build/updates"
+APPCAST_PATH="${UPDATES_DIR}/appcast.xml"
+APPCAST_LATEST_URL="https://github.com/LubosBury/OpenElsewhere/releases/latest/download/appcast.xml"
 VERSIONED_DMG="build/OpenElsewhere-${VERSION}.dmg"
 STABLE_DMG="build/OpenElsewhere.dmg"
 
 echo "==> Preflight checks for ${TAG}"
 
-for tool in git gh xcodegen create-dmg xcodebuild xcrun security; do
+for tool in git gh xcodegen create-dmg xcodebuild xcrun security curl tar python3; do
   command -v "${tool}" >/dev/null || {
     echo "FAIL: missing dependency '${tool}'." >&2
     echo "  brew install xcodegen create-dmg gh" >&2
@@ -91,23 +100,103 @@ fi
 echo "    checking notarytool keychain profile '${NOTARY_PROFILE}'"
 xcrun notarytool history --keychain-profile "${NOTARY_PROFILE}" >/dev/null
 
-echo "==> Building, signing, and notarizing ${VERSION}"
+echo "    checking SUPublicEDKey in project.yml"
+if grep -q "REPLACE_WITH_PUBLIC_KEY" project.yml; then
+  echo "FAIL: SUPublicEDKey is still set to REPLACE_WITH_PUBLIC_KEY in project.yml." >&2
+  echo "  Generate your EdDSA key with Sparkle's generate_keys and paste the public key into project.yml (see RELEASING.md)." >&2
+  exit 1
+fi
+
+BUILD_NUMBER="$(git rev-list --count HEAD)"
+
+echo "==> Building, signing, and notarizing ${VERSION} (build ${BUILD_NUMBER})"
 TEAM_ID="${TEAM_ID}" NOTARY_PROFILE="${NOTARY_PROFILE}" NOTARIZE=1 \
-  scripts/build-dmg.sh "${VERSION}"
+  scripts/build-dmg.sh "${VERSION}" "${BUILD_NUMBER}"
 
 echo "==> Copying stable asset ${STABLE_DMG}"
 cp "${VERSIONED_DMG}" "${STABLE_DMG}"
+
+echo "==> Ensuring Sparkle ${SPARKLE_VERSION} CLI tools in ${SPARKLE_DIR}"
+CACHED_SPARKLE_VERSION="$(cat "${SPARKLE_DIR}/.version" 2>/dev/null || true)"
+if [[ ! -x "${SPARKLE_GENERATE_APPCAST}" ]] || [[ "${CACHED_SPARKLE_VERSION}" != "${SPARKLE_VERSION}" ]]; then
+  rm -rf "${SPARKLE_DIR}"
+  mkdir -p "${SPARKLE_DIR}"
+  SPARKLE_TARBALL="${SPARKLE_DIR}/Sparkle-${SPARKLE_VERSION}.tar.xz"
+  curl -fL "https://github.com/sparkle-project/Sparkle/releases/download/${SPARKLE_VERSION}/Sparkle-${SPARKLE_VERSION}.tar.xz" \
+    -o "${SPARKLE_TARBALL}"
+  tar -xf "${SPARKLE_TARBALL}" -C "${SPARKLE_DIR}"
+  rm -f "${SPARKLE_TARBALL}"
+  printf '%s\n' "${SPARKLE_VERSION}" > "${SPARKLE_DIR}/.version"
+fi
+
+echo "==> Preparing Sparkle appcast in ${UPDATES_DIR}"
+rm -rf "${UPDATES_DIR}"
+mkdir -p "${UPDATES_DIR}"
+
+echo "    fetching previous appcast (ok if this is the first release)"
+if ! curl -fL "${APPCAST_LATEST_URL}" -o "${APPCAST_PATH}"; then
+  rm -f "${APPCAST_PATH}"
+fi
+
+cp "${VERSIONED_DMG}" "${UPDATES_DIR}/"
+
+echo "    running generate_appcast (reads EdDSA private key from login keychain)"
+"${SPARKLE_GENERATE_APPCAST}" \
+  --download-url-prefix "https://github.com/LubosBury/OpenElsewhere/releases/download/${TAG}/" \
+  --full-release-notes-url "https://github.com/LubosBury/OpenElsewhere/releases/tag/${TAG}" \
+  --maximum-versions 10 \
+  --maximum-deltas 0 \
+  "${UPDATES_DIR}"
+
+echo "    validating generated ${APPCAST_PATH}"
+python3 - "${APPCAST_PATH}" "${BUILD_NUMBER}" "OpenElsewhere-${VERSION}.dmg" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+appcast_path, expected_build, expected_dmg = sys.argv[1:4]
+ns = {"sparkle": "http://www.andymatuschak.org/xml-namespaces/sparkle"}
+
+tree = ET.parse(appcast_path)
+root = tree.getroot()
+matched = False
+
+for item in root.findall("./channel/item"):
+    enclosure = item.find("enclosure")
+    if enclosure is None:
+        continue
+    version_el = item.find("sparkle:version", ns)
+    version = (
+        version_el.text.strip()
+        if version_el is not None and version_el.text
+        else enclosure.attrib.get(f"{{{ns['sparkle']}}}version", "").strip()
+    )
+    if version != expected_build:
+        continue
+    sig = enclosure.attrib.get(f"{{{ns['sparkle']}}}edSignature", "").strip()
+    url = enclosure.attrib.get("url", "")
+    if not sig:
+        sys.exit(f"FAIL: appcast item for build {expected_build} has no sparkle:edSignature.")
+    if not url.endswith(f"/{expected_dmg}"):
+        sys.exit(f"FAIL: appcast item URL '{url}' does not end with '/{expected_dmg}'.")
+    matched = True
+    break
+
+if not matched:
+    sys.exit(f"FAIL: appcast {appcast_path} does not contain sparkle:version '{expected_build}'.")
+PY
+echo "    appcast validated: sparkle:version=${BUILD_NUMBER} with sparkle:edSignature"
 
 echo "==> Creating and pushing tag ${TAG}"
 git tag -a "${TAG}" -m "OpenElsewhere ${VERSION}"
 git push origin "${TAG}"
 
-RELEASE_CMD="gh release create \"${TAG}\" \"${VERSIONED_DMG}\" \"${STABLE_DMG}\" --title \"OpenElsewhere ${VERSION}\" --generate-notes --verify-tag"
+RELEASE_CMD="gh release create \"${TAG}\" \"${VERSIONED_DMG}\" \"${STABLE_DMG}\" \"${APPCAST_PATH}\" --title \"OpenElsewhere ${VERSION}\" --generate-notes --verify-tag"
 
 echo "==> Creating GitHub release ${TAG}"
 if ! gh release create "${TAG}" \
   "${VERSIONED_DMG}" \
   "${STABLE_DMG}" \
+  "${APPCAST_PATH}" \
   --title "OpenElsewhere ${VERSION}" \
   --generate-notes \
   --verify-tag; then
@@ -124,6 +213,7 @@ echo ""
 echo "==> Release ${TAG} published"
 echo "    Versioned DMG: ${VERSIONED_DMG}"
 echo "    Stable DMG:    ${STABLE_DMG}"
+echo "    Appcast:       ${APPCAST_PATH}"
 echo "    SHA256:        ${SHA256}"
 echo ""
 echo "Optional Homebrew cask bump (Casks/openelsewhere.rb):"
