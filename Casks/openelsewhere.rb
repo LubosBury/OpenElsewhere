@@ -22,7 +22,8 @@ cask "openelsewhere" do
   ]
 
   caveats <<~EOS
-    On first use of a rule that targets Arc or Dia, macOS will ask permission
-    to control that app via Apple Events. Click OK to allow.
+    On first use of a rule that targets Arc, Dia, or a Safari profile, macOS
+    will ask permission to control that browser via Apple Events. Routing to
+    Safari profiles also requires Accessibility permission in System Settings.
   EOS
 end
