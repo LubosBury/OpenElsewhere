@@ -4,8 +4,8 @@ import SwiftUI
 /// but opens a popover editor instead of a menu, because sites are typed, not
 /// picked.
 ///
-/// Empty reads as a faded, dashed "any site"; one site shows the host; more
-/// show the first host and a "+N" pill.
+/// Empty reads as a muted "any site" chip matching "Any app"; one site shows
+/// the host; more show the first host and a compact "+N" pill.
 struct SiteChip: View {
     @Binding var sites: [String]
     @Binding var isPresented: Bool
@@ -14,12 +14,11 @@ struct SiteChip: View {
 
     var body: some View {
         let t = OETheme.resolve(scheme)
-        let shape = RoundedRectangle(cornerRadius: OE.Radius.control, style: .continuous)
 
         Button {
             isPresented.toggle()
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 if let first = sites.first {
                     Text(first)
                         .font(OEFont.sentenceValue)
@@ -30,9 +29,9 @@ struct SiteChip: View {
                         .fixedSize(horizontal: true, vertical: false)
                     if sites.count > 1 {
                         Text("+\(sites.count - 1)")
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                            .font(.system(size: 10, weight: .medium, design: .rounded))
                             .foregroundStyle(t.accent)
-                            .padding(.horizontal, 6)
+                            .padding(.horizontal, 5)
                             .padding(.vertical, 1)
                             .background(Capsule().fill(t.accentSoft))
                             .fixedSize()
@@ -40,21 +39,16 @@ struct SiteChip: View {
                 } else {
                     Text("any site")
                         .font(OEFont.sentence)
-                        .foregroundStyle(t.textTertiary)
+                        .foregroundStyle(t.textSecondary)
                         .fixedSize()
                 }
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(t.textTertiary)
+                OEChipChevron(color: t.textTertiary)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(shape.fill(sites.isEmpty ? .clear : t.surfaceControl))
-            .overlay(
-                shape.strokeBorder(sites.isEmpty ? t.textTertiary.opacity(0.6) : t.borderHairline,
-                                   style: StrokeStyle(lineWidth: sites.isEmpty ? 0.75 : OE.hairline,
-                                                      dash: sites.isEmpty ? [3, 2] : []))
-            )
+            .padding(.leading, OE.Pad.chipLeading)
+            .padding(.trailing, OE.Pad.chipTrailing)
+            .padding(.vertical, OE.Pad.chipY)
+            .frame(minHeight: OE.Size.chipHeight)
+            .oeSurface(t.surfaceControl, border: t.borderHairline, radius: OE.Radius.control)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -20,26 +20,28 @@ struct AppChip: View {
     var body: some View {
         let t = OETheme.resolve(scheme)
 
+        let isAnyApp = selectedBundleID == nil
+
         Button {
             if !isPresented {
                 runningBundleIDs = Self.currentRunningBundleIDs()
             }
             isPresented.toggle()
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 Text(title)
-                    .font(OEFont.sentenceValue)
-                    .foregroundStyle(t.textPrimary)
+                    .font(isAnyApp ? OEFont.sentence : OEFont.sentenceValue)
+                    .foregroundStyle(isAnyApp ? t.textSecondary : t.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .frame(maxWidth: 130, alignment: .leading)
                     .fixedSize(horizontal: true, vertical: false)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(t.textTertiary)
+                OEChipChevron(color: t.textTertiary)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
+            .padding(.leading, OE.Pad.chipLeading)
+            .padding(.trailing, OE.Pad.chipTrailing)
+            .padding(.vertical, OE.Pad.chipY)
+            .frame(minHeight: OE.Size.chipHeight)
             .oeSurface(t.surfaceControl, border: t.borderHairline, radius: OE.Radius.control)
             .contentShape(Rectangle())
         }
