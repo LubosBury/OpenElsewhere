@@ -26,19 +26,12 @@ class BrowserDiscovery {
     }
 
     func installedApps() -> [AppInfo] {
-        var appDirs = [
+        let appDirs = [
             URL(fileURLWithPath: "/Applications"),
-            URL(fileURLWithPath: "/System/Applications")
+            URL(fileURLWithPath: "/System/Applications"),
+            FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Applications")
         ]
-
-        // Under the App Sandbox `homeDirectoryForCurrentUser` resolves to the
-        // app's container, so scanning it would enumerate nothing useful.
-        if Capabilities.canEnumerateUserApplications {
-            appDirs.append(
-                FileManager.default.homeDirectoryForCurrentUser
-                    .appendingPathComponent("Applications")
-            )
-        }
 
         var apps: [String: AppInfo] = [:]
 
@@ -64,10 +57,8 @@ class BrowserDiscovery {
             }
         }
 
-        // Union with currently-running apps. This recovers most of what the
-        // sandbox hides: an app the user is actually using is discoverable
-        // wherever it lives, including ~/Applications and Setapp. It also
-        // helps the unsandboxed build find apps in unusual locations.
+        // Union with currently-running apps so apps living in unusual locations
+        // (e.g. Setapp or custom folders) are still discoverable.
         for running in NSWorkspace.shared.runningApplications {
             guard running.activationPolicy == .regular,
                   let bundleID = running.bundleIdentifier,

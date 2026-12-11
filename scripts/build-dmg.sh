@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Build a Developer ID-signed release DMG of OpenElsewhere.
+# Build a Developer ID-signed, hardened-runtime, notarized DMG of OpenElsewhere.
 #
-# Usage: scripts/build-dmg.sh <version>
-# Example: scripts/build-dmg.sh 1.0.0
+# Usage: scripts/build-dmg.sh <version> [build]
+# Example: scripts/build-dmg.sh 1.1.0
+#          scripts/build-dmg.sh 1.1.0 42
 #
 # Environment:
-#   NOTARIZE=1        Submit to Apple's notary service and staple the ticket.
-#                     Requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH.
-#   ASC_KEY_ID        App Store Connect API key ID.
-#   ASC_ISSUER_ID     App Store Connect API issuer ID.
-#   ASC_KEY_PATH      Path to the .p8 private key file.
+#   NOTARIZE          Set to 0 to skip notarization/stapling for quick local tests
+#                     (default: 1 — notarizes and staples).
+#   TEAM_ID           Apple Developer Team ID to sign with (default: 78QQBJB52G).
+#   NOTARY_PROFILE    notarytool keychain profile name (default: purser-notary).
 #
 # Produces build/OpenElsewhere-<version>.dmg and prints its SHA256.
 
@@ -17,9 +17,15 @@ set -euo pipefail
 
 VERSION="${1:-}"
 if [[ -z "${VERSION}" ]]; then
-  echo "Usage: $0 <version>" >&2
+  echo "Usage: $0 <version> [build]" >&2
   exit 2
 fi
+
+BUILD_NUMBER="${2:-$(git rev-list --count HEAD)}"
+TEAM_ID="${TEAM_ID:-78QQBJB52G}"
+NOTARY_PROFILE="${NOTARY_PROFILE:-purser-notary}"
+NOTARIZE="${NOTARIZE:-1}"
+EXPECTED_BUNDLE_ID="com.openelsewhere.app"
 
 SCHEME="OpenElsewhere"
 BUILD_DIR="build"
@@ -31,7 +37,7 @@ if [[ -z "${DEVELOPER_DIR:-}" ]] && [[ -d /Applications/Xcode.app ]]; then
   export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 fi
 
-for tool in xcodegen create-dmg xcodebuild; do
+for tool in xcodegen create-dmg xcodebuild codesign spctl security xcrun; do
   command -v "${tool}" >/dev/null || {
     echo "Missing dependency: ${tool}" >&2
     echo "  brew install xcodegen create-dmg" >&2
@@ -39,16 +45,31 @@ for tool in xcodegen create-dmg xcodebuild; do
   }
 done
 
+echo "==> Preflight: checking Developer ID Application identity for team ${TEAM_ID}"
+IDENTITIES="$(security find-identity -v -p codesigning 2>&1 || true)"
+SIGN_IDENTITY="$(printf '%s\n' "${IDENTITIES}" | sed -n "s/.*\"\(Developer ID Application:.*(${TEAM_ID})\)\".*/\1/p" | head -n 1)"
+if [[ -z "${SIGN_IDENTITY}" ]]; then
+  echo "FAIL: no valid 'Developer ID Application' signing identity found for team ${TEAM_ID}." >&2
+  echo "Found identities:" >&2
+  printf '%s\n' "${IDENTITIES}" >&2
+  exit 1
+fi
+echo "    found ${SIGN_IDENTITY}"
+
 echo "==> Regenerating Xcode project from project.yml"
 xcodegen generate
 
-echo "==> Archiving ${SCHEME} (Release, Developer ID signed)"
+echo "==> Archiving ${SCHEME} ${VERSION} (${BUILD_NUMBER}) (Release, team ${TEAM_ID})"
 rm -rf "${ARCHIVE_PATH}"
 xcodebuild \
   -project "${SCHEME}.xcodeproj" \
   -scheme "${SCHEME}" \
   -configuration Release \
   -archivePath "${ARCHIVE_PATH}" \
+  DEVELOPMENT_TEAM="${TEAM_ID}" \
+  CODE_SIGN_IDENTITY="Developer ID Application" \
+  MARKETING_VERSION="${VERSION}" \
+  CURRENT_PROJECT_VERSION="${BUILD_NUMBER}" \
   archive
 
 echo "==> Exporting .app from archive"
@@ -58,22 +79,46 @@ cp -R "${ARCHIVE_PATH}/Products/Applications/${SCHEME}.app" "${EXPORT_DIR}/"
 
 APP_PATH="${EXPORT_DIR}/${SCHEME}.app"
 
-echo "==> Verifying the signature and hardened runtime"
+BUILT_BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "${APP_PATH}/Contents/Info.plist")"
+BUILT_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "${APP_PATH}/Contents/Info.plist")"
+BUILT_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "${APP_PATH}/Contents/Info.plist")"
+
+if [[ "${BUILT_BUNDLE_ID}" != "${EXPECTED_BUNDLE_ID}" ]]; then
+  echo "FAIL: built app CFBundleIdentifier is '${BUILT_BUNDLE_ID}', expected '${EXPECTED_BUNDLE_ID}'." >&2
+  exit 1
+fi
+if [[ "${BUILT_VERSION}" != "${VERSION}" ]]; then
+  echo "FAIL: built app CFBundleShortVersionString is '${BUILT_VERSION}', expected '${VERSION}'." >&2
+  exit 1
+fi
+if [[ "${BUILT_BUILD}" != "${BUILD_NUMBER}" ]]; then
+  echo "FAIL: built app CFBundleVersion is '${BUILT_BUILD}', expected '${BUILD_NUMBER}'." >&2
+  exit 1
+fi
+echo "    bundle ID ${BUILT_BUNDLE_ID}, version ${BUILT_VERSION} (${BUILT_BUILD}) confirmed"
+
+echo "==> Verifying the signature, team, and hardened runtime"
 codesign --verify --deep --strict --verbose=2 "${APP_PATH}"
 
 # Capture first, then match. Piping straight into `grep -q` under `pipefail`
 # fails spuriously: grep exits on the first match, closes the pipe, and
 # codesign dies of SIGPIPE, which pipefail then reports as pipeline failure.
 CODESIGN_INFO="$(codesign -dv --verbose=4 "${APP_PATH}" 2>&1 || true)"
-if ! printf '%s' "${CODESIGN_INFO}" | grep -q "flags=.*runtime"; then
+if ! printf '%s\n' "${CODESIGN_INFO}" | grep -q "flags=.*runtime"; then
   echo "FAIL: hardened runtime is not enabled; notarization would be rejected." >&2
   exit 1
 fi
-if ! printf '%s' "${CODESIGN_INFO}" | grep -q "Authority=Developer ID Application"; then
-  echo "FAIL: not signed with a Developer ID Application certificate." >&2
+if ! printf '%s\n' "${CODESIGN_INFO}" | grep -q "^TeamIdentifier=${TEAM_ID}$"; then
+  echo "FAIL: signed with unexpected team (expected TeamIdentifier=${TEAM_ID})." >&2
+  printf '%s\n' "${CODESIGN_INFO}" | grep -E "TeamIdentifier|Authority" >&2 || true
   exit 1
 fi
-echo "    hardened runtime and Developer ID signature confirmed"
+if ! printf '%s\n' "${CODESIGN_INFO}" | grep -q "^Authority=Developer ID Application:.*(${TEAM_ID})$"; then
+  echo "FAIL: not signed with a Developer ID Application certificate for team ${TEAM_ID}." >&2
+  printf '%s\n' "${CODESIGN_INFO}" | grep -E "TeamIdentifier|Authority" >&2 || true
+  exit 1
+fi
+echo "    hardened runtime and Developer ID Application (${TEAM_ID}) confirmed"
 
 echo "==> Building DMG"
 rm -f "${DMG_PATH}"
@@ -87,19 +132,24 @@ create-dmg \
   "${DMG_PATH}" \
   "${EXPORT_DIR}/${SCHEME}.app"
 
-if [[ "${NOTARIZE:-0}" == "1" ]]; then
-  echo "==> Submitting to the notary service (this can take several minutes)"
+echo "==> Signing DMG with ${SIGN_IDENTITY}"
+codesign --force --sign "${SIGN_IDENTITY}" --timestamp "${DMG_PATH}"
+codesign --verify --verbose=2 "${DMG_PATH}"
+
+if [[ "${NOTARIZE}" == "1" ]]; then
+  echo "==> Submitting to Apple notary service using keychain profile '${NOTARY_PROFILE}'"
   xcrun notarytool submit "${DMG_PATH}" \
-    --key "${ASC_KEY_PATH}" \
-    --key-id "${ASC_KEY_ID}" \
-    --issuer "${ASC_ISSUER_ID}" \
+    --keychain-profile "${NOTARY_PROFILE}" \
     --wait
 
-  echo "==> Stapling the notarization ticket"
+  echo "==> Stapling and validating notarization ticket"
   xcrun stapler staple "${DMG_PATH}"
   xcrun stapler validate "${DMG_PATH}"
+
+  echo "==> Checking Gatekeeper assessment (spctl)"
+  spctl -a -t open --context context:primary-signature -v "${DMG_PATH}"
 else
-  echo "==> Skipping notarization (set NOTARIZE=1 to enable)"
+  echo "==> Skipping notarization (NOTARIZE=${NOTARIZE})"
 fi
 
 echo ""

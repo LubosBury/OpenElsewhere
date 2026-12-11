@@ -50,10 +50,41 @@ class RoutingEngine: ObservableObject {
 
     private init() {
         let defaults = UserDefaults.standard
+        SandboxMigration.migrateIfNeeded(defaults: defaults)
+        let loadedDefaultBrowser = defaults.string(forKey: Keys.defaultBrowserBundleID) ?? "com.apple.Safari"
+        var loadedDefaultProfile = defaults.string(forKey: Keys.defaultProfileDirectoryName)
+        let firefoxSupportDir = ProfileDiscovery.firefoxSupportDirectory
+
+        if BrowserCapabilities.forBundleID(loadedDefaultBrowser).family == .firefox {
+            let migrated = FirefoxProfileParser.resolveStoredProfilePath(loadedDefaultProfile,
+                                                                         supportDirectory: firefoxSupportDir)
+            if migrated != loadedDefaultProfile {
+                loadedDefaultProfile = migrated
+                defaults.set(migrated, forKey: Keys.defaultProfileDirectoryName)
+            }
+        }
+
+        var loadedRules = store.load()
+        var rulesMigrated = false
+        for i in loadedRules.indices {
+            guard BrowserCapabilities.forBundleID(loadedRules[i].targetBrowserBundleID).family == .firefox else {
+                continue
+            }
+            let migrated = FirefoxProfileParser.resolveStoredProfilePath(loadedRules[i].profileDirectoryName,
+                                                                         supportDirectory: firefoxSupportDir)
+            if migrated != loadedRules[i].profileDirectoryName {
+                loadedRules[i].profileDirectoryName = migrated
+                rulesMigrated = true
+            }
+        }
+        if rulesMigrated {
+            store.save(loadedRules)
+        }
+
         self.isEnabled = defaults.object(forKey: Keys.isEnabled) as? Bool ?? true
-        self.defaultBrowserBundleID = defaults.string(forKey: Keys.defaultBrowserBundleID) ?? "com.apple.Safari"
-        self.defaultProfileDirectoryName = defaults.string(forKey: Keys.defaultProfileDirectoryName)
-        self.rules = store.load()
+        self.defaultBrowserBundleID = loadedDefaultBrowser
+        self.defaultProfileDirectoryName = loadedDefaultProfile
+        self.rules = loadedRules
         self.showsUnreadableSiteRulesNotice = store.unreadableSiteRulesBackupKey != nil
     }
 

@@ -192,8 +192,9 @@ struct OnboardingView: View {
             // expectation that the request is coming.
             automationPermissionDenied = false
             advance()
-        case .profileHelper:
-            advance()
+        case .accessibility:
+            SystemSettings.openAccessibility()
+            waitFor(step)
         case .firstRule:
             // Hand the intent to Settings rather than mutating rules here: the
             // Rules tab has to be showing for the new row to make any sense.
@@ -213,6 +214,8 @@ struct OnboardingView: View {
     private func recheckCurrentStep() {
         guard let step, handedOff.contains(step) else { return }
         if step == .defaultBrowser && DefaultBrowser.isHandlingLinks {
+            advance()
+        } else if step == .accessibility && SafariAccessibility.isTrusted {
             advance()
         }
         // `.automation` has no queryable state — macOS offers no way to ask
@@ -234,9 +237,20 @@ struct OnboardingView: View {
     }
 
     private func currentConditions() -> SetupConditions {
-        SetupConditions(isHandlingLinks: DefaultBrowser.isHandlingLinks,
-                        automationPermissionDenied: automationPermissionDenied,
-                        profileHelperInstalled: ProfileRoutingHelper.isInstalled,
-                        hasRules: !routingEngine.rules.isEmpty)
+        let usesSafariProfiles =
+            (routingEngine.defaultBrowserBundleID == SafariAccessibility.safariBundleID
+                && !(routingEngine.defaultProfileDirectoryName ?? "").isEmpty)
+            || routingEngine.rules.contains {
+                $0.targetBrowserBundleID == SafariAccessibility.safariBundleID
+                    && !($0.profileDirectoryName ?? "").isEmpty
+            }
+        return SetupConditions(isHandlingLinks: DefaultBrowser.isHandlingLinks,
+                               automationPermissionDenied: automationPermissionDenied,
+                               isSafariInstalled: SafariAccessibility.isSafariInstalled,
+                               usesSafariProfiles: usesSafariProfiles,
+                               hasCachedSafariProfiles: !SafariAccessibility.cachedProfiles().isEmpty,
+                               accessibilityTrusted: SafariAccessibility.isTrusted,
+                               accessibilityPromptDismissed: UserDefaults.standard.bool(forKey: SetupTask.accessibilityDismissedDefaultsKey),
+                               hasRules: !routingEngine.rules.isEmpty)
     }
 }

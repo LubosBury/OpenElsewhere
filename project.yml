@@ -13,13 +13,10 @@ options:
 configs:
   Debug: debug
   Release: release
-  ReleaseAppStore: release
 
 # Declared here, not left as hand-made files in xcshareddata: `xcodegen
 # generate` rewrites the project and removes schemes it does not know about,
-# and scripts/build-appstore.sh and build-dmg.sh both invoke
-# `xcodebuild -scheme OpenElsewhere`. Each script passes its own
-# -configuration, so the scheme's archive config is only the Xcode default.
+# and scripts/build-dmg.sh invokes `xcodebuild -scheme OpenElsewhere`.
 schemes:
   OpenElsewhere:
     build:
@@ -27,11 +24,6 @@ schemes:
         OpenElsewhere: all
     run:
       config: Debug
-      # Local StoreKit products. Without this the tip jar has nothing to show
-      # — a build that did not come from the App Store or TestFlight has no
-      # receipt, so Product.products(for:) returns empty and the row hides
-      # itself. Ignored by App Store builds, which use the real products.
-      storeKitConfiguration: OpenElsewhere.storekit
     profile:
       config: Release
     test:
@@ -42,23 +34,6 @@ schemes:
       config: Debug
     archive:
       config: Release
-  OpenElsewhere_appstore:
-    build:
-      targets:
-        OpenElsewhere: all
-    run:
-      config: Debug
-      # Local StoreKit products. Without this the tip jar has nothing to show
-      # — a build that did not come from the App Store or TestFlight has no
-      # receipt, so Product.products(for:) returns empty and the row hides
-      # itself. Ignored by App Store builds, which use the real products.
-      storeKitConfiguration: OpenElsewhere.storekit
-    profile:
-      config: ReleaseAppStore
-    analyze:
-      config: Debug
-    archive:
-      config: ReleaseAppStore
 
 targets:
   OpenElsewhere:
@@ -73,6 +48,8 @@ targets:
     info:
       path: OpenElsewhere/Resources/Info.plist
       properties:
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSUIElement: true
         ITSAppUsesNonExemptEncryption: false
         NSAppleEventsUsageDescription: "OpenElsewhere uses automation to open links as new tabs in your browser's existing window (instead of popup windows)."
@@ -93,6 +70,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.openelsewhere.app
         PRODUCT_NAME: OpenElsewhere
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
         # Without this, actool compiles the catalog but extracts nothing: an
         # icon set is only emitted when it is named as *the* app icon.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -114,15 +93,9 @@ targets:
           CODE_SIGN_IDENTITY: "Apple Development"
           CODE_SIGN_STYLE: Automatic
         Release:
-          # Developer ID channel: notarized DMG via Homebrew. Not sandboxed.
+          # Developer ID notarized DMG. Not sandboxed.
           CODE_SIGN_IDENTITY: "Developer ID Application"
           CODE_SIGN_STYLE: Manual
-        ReleaseAppStore:
-          # Mac App Store channel: sandboxed, Apple Distribution signed.
-          CODE_SIGN_IDENTITY: "Apple Distribution"
-          CODE_SIGN_STYLE: Manual
-          CODE_SIGN_ENTITLEMENTS: OpenElsewhere/Resources/OpenElsewhere-AppStore.entitlements
-          SWIFT_ACTIVE_COMPILATION_CONDITIONS: APP_STORE
 
   # Unit tests for the pure routing logic. Not hosted: the files under test
   # are compiled straight into the bundle, so the app never launches during a
@@ -137,6 +110,9 @@ targets:
       - OpenElsewhere/Sources/Models.swift
       - OpenElsewhere/Sources/RuleStore.swift
       - OpenElsewhere/Sources/RuleResolver.swift
+      - OpenElsewhere/Sources/FirefoxProfileParser.swift
+      - OpenElsewhere/Sources/SafariProfileParser.swift
+      - OpenElsewhere/Sources/SandboxMigration.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

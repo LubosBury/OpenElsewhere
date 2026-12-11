@@ -1,7 +1,6 @@
 import Foundation
 
-/// Outbound URLs and the version string shown in the About tab. Kept in one
-/// place so the two build channels can differ in exactly one line each.
+/// Outbound URLs and the version string shown in the About tab.
 enum AppLinks {
     static let repository = URL(string: "https://github.com/LubosBury/OpenElsewhere")!
     static let releaseNotes = URL(string: "https://github.com/LubosBury/OpenElsewhere/releases")!
@@ -11,6 +10,7 @@ enum AppLinks {
 
     static var versionString: String {
         let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
-        return "OpenElsewhere \(short) (\(Capabilities.buildChannelName))"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+        return "OpenElsewhere \(short) (\(build))"
     }
 }

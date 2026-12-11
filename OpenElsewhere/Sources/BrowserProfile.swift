@@ -14,9 +14,9 @@ struct BrowserProfile: Codable, Hashable, Identifiable {
 
 /// Browser engine families — determines how we discover profiles and launch with them.
 enum BrowserFamily {
-    case chromium          // Chrome, Arc, Brave, Edge, Vivaldi, Opera — use --profile-directory
-    case firefox           // Firefox — use -P
-    case safari            // Safari — no profile CLI support
+    case chromium          // Chrome, Arc, Brave, Edge, Vivaldi, Opera, Dia — use --profile-directory
+    case firefox           // Firefox — use --profile <absolutePath>
+    case safari            // Safari — Accessibility + AppleScript
     case unknown
 }
 
@@ -42,7 +42,7 @@ struct BrowserCapabilities {
             return .init(family: .chromium, userDataPath: "Vivaldi")
         case "com.operasoftware.Opera":
             return .init(family: .chromium, userDataPath: "com.operasoftware.Opera")
-        case "com.thebrowser.dia":           // Dia (by The Browser Company)
+        case "company.thebrowser.dia", "com.thebrowser.dia": // Dia (by The Browser Company)
             return .init(family: .chromium, userDataPath: "Dia/User Data")
         case "org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "org.mozilla.nightly":
             return .init(family: .firefox, userDataPath: "Firefox")
@@ -63,7 +63,9 @@ enum ProfileDiscovery {
             return chromiumProfiles(bundleID: bundleID, userDataPath: caps.userDataPath)
         case .firefox:
             return firefoxProfiles(bundleID: bundleID, userDataPath: caps.userDataPath)
-        case .safari, .unknown:
+        case .safari:
+            return SafariAccessibility.discoverProfiles()
+        case .unknown:
             return []
         }
     }
@@ -103,47 +105,23 @@ enum ProfileDiscovery {
         }
     }
 
+    static var firefoxSupportDirectory: URL {
+        appSupport.appendingPathComponent("Firefox")
+    }
+
     private static func firefoxProfiles(bundleID: String, userDataPath: String?) -> [BrowserProfile] {
         guard let userDataPath else { return [] }
-        let iniURL = appSupport
-            .appendingPathComponent(userDataPath)
-            .appendingPathComponent("profiles.ini")
+        let supportDir = appSupport.appendingPathComponent(userDataPath)
+        let iniURL = supportDir.appendingPathComponent("profiles.ini")
 
         guard let contents = try? String(contentsOf: iniURL, encoding: .utf8) else { return [] }
 
-        var result: [BrowserProfile] = []
-        var currentName: String?
-        var currentPath: String?
-
-        for rawLine in contents.components(separatedBy: .newlines) {
-            let line = rawLine.trimmingCharacters(in: .whitespaces)
-            if line.hasPrefix("[Profile") {
-                // Flush previous
-                if let name = currentName, let path = currentPath {
-                    result.append(BrowserProfile(
-                        browserBundleID: bundleID,
-                        directoryName: path,
-                        displayName: name
-                    ))
-                }
-                currentName = nil
-                currentPath = nil
-            } else if let eq = line.firstIndex(of: "=") {
-                let key = String(line[..<eq])
-                let value = String(line[line.index(after: eq)...])
-                if key == "Name" { currentName = value }
-                if key == "Path" { currentPath = value }
-            }
-        }
-        // Flush last
-        if let name = currentName, let path = currentPath {
-            result.append(BrowserProfile(
+        return FirefoxProfileParser.parse(contents, supportDirectory: supportDir).map { entry in
+            BrowserProfile(
                 browserBundleID: bundleID,
-                directoryName: path,
-                displayName: name
-            ))
+                directoryName: entry.path,
+                displayName: entry.displayName
+            )
         }
-
-        return result.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
     }
 }

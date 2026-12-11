@@ -10,7 +10,6 @@ import SwiftUI
 /// routing changed here; the same state drives a smaller surface.
 struct SettingsView: View {
     @EnvironmentObject var routingEngine: RoutingEngine
-    @StateObject private var tipJar = TipJar()
     @ObservedObject private var route = SettingsRoute.shared
 
     @SceneStorage("settingsTab") private var selectedTab: SettingsTab = .rules
@@ -19,8 +18,10 @@ struct SettingsView: View {
     @State private var allApps: [AppInfo] = []
     @State private var destinations: [Destination] = []
     @State private var isHandlingLinks = false
-    @State private var profileHelperInstalled = false
-    @State private var showsHelperSheet = false
+    @State private var isSafariInstalled = SafariAccessibility.isSafariInstalled
+    @State private var isSafariRunning = SafariAccessibility.isSafariRunning
+    @State private var hasCachedSafariProfiles = !SafariAccessibility.cachedProfiles().isEmpty
+    @State private var accessibilityTrusted = SafariAccessibility.isTrusted
     @State private var launchAtLogin = false
     /// The rule whose site popover is open, if any. Lifted here so adding a
     /// rule or picking "Any app" can open it for the user.
@@ -29,14 +30,31 @@ struct SettingsView: View {
     /// Set by `BrowserLauncher` when macOS returns `errAEEventNotPermitted`
     /// from an AppleScript event, so the prompt appears without a reopen.
     @AppStorage(BrowserLauncher.automationDeniedDefaultsKey) private var automationPermissionDenied = false
+    /// Remembers dismissal of the optional Safari Accessibility setup strip.
+    @AppStorage(SetupTask.accessibilityDismissedDefaultsKey) private var accessibilityPromptDismissed = false
 
     @Environment(\.colorScheme) private var scheme
     private var t: OETheme { OETheme.resolve(scheme) }
 
+    private var usesSafariProfiles: Bool {
+        let defaultTargetsSafariProfile =
+            routingEngine.defaultBrowserBundleID == SafariAccessibility.safariBundleID
+            && !(routingEngine.defaultProfileDirectoryName ?? "").isEmpty
+        if defaultTargetsSafariProfile { return true }
+        return routingEngine.rules.contains {
+            $0.targetBrowserBundleID == SafariAccessibility.safariBundleID
+                && !($0.profileDirectoryName ?? "").isEmpty
+        }
+    }
+
     private var conditions: SetupConditions {
         SetupConditions(isHandlingLinks: isHandlingLinks,
                         automationPermissionDenied: automationPermissionDenied,
-                        profileHelperInstalled: profileHelperInstalled,
+                        isSafariInstalled: isSafariInstalled,
+                        usesSafariProfiles: usesSafariProfiles,
+                        hasCachedSafariProfiles: hasCachedSafariProfiles,
+                        accessibilityTrusted: accessibilityTrusted,
+                        accessibilityPromptDismissed: accessibilityPromptDismissed,
                         hasRules: !routingEngine.rules.isEmpty)
     }
 
@@ -92,9 +110,9 @@ struct SettingsView: View {
             consumePendingRoute()
         }
         .onChange(of: route.wantsNewRule) { _, _ in consumePendingRoute() }
-        // The user leaves the app to change the default browser, grant
-        // automation or install the helper, so returning to the window is
-        // exactly when every condition should re-evaluate.
+        // The user leaves the app to change the default browser or grant
+        // permissions, so returning to the window is exactly when every
+        // condition should re-evaluate.
         .onReceive(NotificationCenter.default.publisher(
             for: NSApplication.didBecomeActiveNotification)) { _ in
             // Hop to the next main-actor turn before touching @State:
@@ -102,13 +120,9 @@ struct SettingsView: View {
             // SwiftUI view update.
             Task { @MainActor in
                 checkIfDefault()
-                profileHelperInstalled = ProfileRoutingHelper.isInstalled
+                refreshSafariState()
+                refreshDestinations()
                 launchAtLogin = LaunchAtLogin.isEnabled
-            }
-        }
-        .sheet(isPresented: $showsHelperSheet) {
-            HelperScriptSheet(isInstalled: $profileHelperInstalled) {
-                showsHelperSheet = false
             }
         }
     }
@@ -187,7 +201,8 @@ struct SettingsView: View {
     /// tells the user how much is left so a queue of three does not feel
     /// endless when only one is visible.
     private func setupStrip(_ task: SetupTask) -> some View {
-        let tone = task.tone
+        let tone = task.tone(usesSafariProfiles: usesSafariProfiles)
+        let isDismissible = task == .accessibility && !usesSafariProfiles
         return HStack(spacing: 14) {
             Image(systemName: task.symbol)
                 .font(.system(size: 15))
@@ -196,10 +211,10 @@ struct SettingsView: View {
                 .oeSurface(tone.tint(t), border: tone.line(t), radius: OE.Radius.chip)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(task.stripTitle)
+                Text(task.stripTitle(usesSafariProfiles: usesSafariProfiles))
                     .font(OEFont.bannerTitle)
                     .foregroundStyle(t.textPrimary)
-                Text(task.stripBody)
+                Text(task.stripBody(usesSafariProfiles: usesSafariProfiles))
                     .font(OEFont.bannerBody)
                     .foregroundStyle(t.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -208,13 +223,24 @@ struct SettingsView: View {
             Spacer(minLength: 8)
 
             VStack(alignment: .trailing, spacing: 5) {
-                Button(task.stripCTA) { resolve(task) }
-                    .buttonStyle(OEFilledButtonStyle(tone: tone))
-                    .fixedSize()
+                HStack(spacing: 6) {
+                    if isDismissible {
+                        Button("Dismiss") {
+                            withAnimation(OE.spring) {
+                                accessibilityPromptDismissed = true
+                            }
+                        }
+                        .buttonStyle(OETextButtonStyle())
+                    }
+
+                    Button(task.stripCTA) { resolve(task) }
+                        .buttonStyle(OEFilledButtonStyle(tone: tone))
+                        .fixedSize()
+                }
 
                 Text(setupQueue.count > 1
                      ? "\(setupQueue.count - 1) more after this"
-                     : "Last step")
+                     : (isDismissible ? "Optional" : "Last step"))
                     .font(OEFont.hint)
                     .foregroundStyle(t.textTertiary)
             }
@@ -232,7 +258,8 @@ struct SettingsView: View {
             // AppleScript event sets it again if permission is still missing.
             automationPermissionDenied = false
             SystemSettings.openAutomation()
-        case .profileHelper: showsHelperSheet = true
+        case .accessibility:
+            SystemSettings.openAccessibility()
         case .firstRule:
             selectedTab = .rules
             withAnimation(OE.spring) { addEmptyRule() }
@@ -526,7 +553,9 @@ struct SettingsView: View {
     private var aboutTab: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                rowText(AppLinks.versionString, Capabilities.buildChannelDetail)
+                Text(AppLinks.versionString)
+                    .font(OEFont.rowTitle)
+                    .foregroundStyle(t.textPrimary)
                 Spacer(minLength: 8)
                 Link("Release notes", destination: AppLinks.releaseNotes)
                     .font(OEFont.button)
@@ -547,57 +576,26 @@ struct SettingsView: View {
             .padding(.horizontal, OE.Pad.rowX)
             .padding(.top, 2)
         }
-        // Products are only needed by the tip jar, and only the App Store
-        // build has one. Loading here rather than inside `supportRow` keeps it
-        // to a single request when the row appears after products arrive.
-        .task {
-            guard !Capabilities.showsExternalDonationLink else { return }
-            await tipJar.loadProducts()
-        }
     }
 
-    /// App Store: a StoreKit tip jar, because App Review restricts donation
-    /// links for individual developers. Developer ID: the external link.
-    @ViewBuilder
     private var supportRow: some View {
-        if Capabilities.showsExternalDonationLink {
-            HStack(spacing: 12) {
-                rowText("Buy me a coffee", "One-off, no unlocks. Thank you either way.")
-                Spacer(minLength: 8)
-                Link(destination: AppLinks.buyMeACoffee) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "cup.and.saucer.fill")
-                        Text("Buy Me a Coffee")
-                    }
-                    .font(OEFont.button)
-                    .foregroundStyle(t.textPrimary)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 7)
-                    .oeSurface(t.sponsorSoft, border: t.sponsorLine, radius: 9)
-                }
-                .buttonStyle(.plain)
-            }
-            .oeInsetRow(t)
-        } else if !tipJar.products.isEmpty {
-            // Hidden entirely when products fail to load — offline, or before
-            // App Store Connect approves them — rather than showing "Loading…".
-            HStack(spacing: 12) {
-                rowText(tipJar.didTip ? "Thank you — that genuinely helps." : "Leave a tip",
-                        "One-off, no unlocks. Thank you either way.")
-                Spacer(minLength: 8)
+        HStack(spacing: 12) {
+            rowText("Buy me a coffee", "One-off, no unlocks. Thank you either way.")
+            Spacer(minLength: 8)
+            Link(destination: AppLinks.buyMeACoffee) {
                 HStack(spacing: 6) {
-                    ForEach(tipJar.products, id: \.id) { product in
-                        Button(product.displayPrice) {
-                            Task { await tipJar.purchase(product) }
-                        }
-                        .buttonStyle(OEChipButtonStyle(fill: t.sponsorSoft, border: t.sponsorLine))
-                        .accessibilityLabel("\(product.displayName), \(product.displayPrice)")
-                    }
+                    Image(systemName: "cup.and.saucer.fill")
+                    Text("Buy Me a Coffee")
                 }
-                .disabled(tipJar.isPurchasing)
+                .font(OEFont.button)
+                .foregroundStyle(t.textPrimary)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 7)
+                .oeSurface(t.sponsorSoft, border: t.sponsorLine, radius: 9)
             }
-            .oeInsetRow(t)
+            .buttonStyle(.plain)
         }
+        .oeInsetRow(t)
     }
 
     // MARK: - Shared pieces
@@ -631,6 +629,21 @@ struct SettingsView: View {
                     OEMenuRowLabel(name: destination.label,
                                    icon: destination.profileDirectoryName == nil ? destination.icon : nil)
                 }
+
+                if destination.browserBundleID == SafariAccessibility.safariBundleID,
+                   destination.profileDirectoryName == nil,
+                   !hasCachedSafariProfiles {
+                    if !accessibilityTrusted {
+                        Button {
+                            SystemSettings.openAccessibility()
+                        } label: {
+                            Label("Safari profiles: allow Accessibility", systemImage: "accessibility")
+                        }
+                    } else if !isSafariRunning {
+                        Button("Open Safari once to load its profiles") {}
+                            .disabled(true)
+                    }
+                }
             }
         }
     }
@@ -640,12 +653,26 @@ struct SettingsView: View {
     private func loadData() {
         browsers = BrowserDiscovery.shared.installedBrowsers()
         allApps = BrowserDiscovery.shared.installedApps()
+        refreshSafariState()
+        refreshDestinations()
+        checkIfDefault()
+        launchAtLogin = LaunchAtLogin.isEnabled
+    }
+
+    private func refreshSafariState() {
+        isSafariInstalled = SafariAccessibility.isSafariInstalled
+        isSafariRunning = SafariAccessibility.isSafariRunning
+        accessibilityTrusted = SafariAccessibility.isTrusted
+    }
+
+    private func refreshDestinations() {
+        if browsers.isEmpty {
+            browsers = BrowserDiscovery.shared.installedBrowsers()
+        }
         destinations = DestinationList.build(browsers: browsers) {
             ProfileDiscovery.profiles(forBrowser: $0)
         }
-        checkIfDefault()
-        profileHelperInstalled = ProfileRoutingHelper.isInstalled
-        launchAtLogin = LaunchAtLogin.isEnabled
+        hasCachedSafariProfiles = !SafariAccessibility.cachedProfiles().isEmpty
     }
 
     private func consumePendingRoute() {
