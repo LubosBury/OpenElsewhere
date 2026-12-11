@@ -1,63 +1,74 @@
-# Handover B — Landing page with DMG download
+# Handover B — OpenElsewhere product page on bozkovo.org (v2)
 
 > Self-contained brief for a fresh implementation agent (Antigravity CLI).
-> Background: [`00-review.md`](00-review.md) (Czech) and the repo `README.md`.
+> **v2 replaces the original "static site/ on GitHub Pages" plan.** The owner wants the page as a new subpage of his existing site **bozkovo.org**, built exactly like the Purser page at `https://www.bozkovo.org/purser`.
+> Background on the app: `docs/handover/00-review.md` and `README.md` in the **OpenElsewhere** repo.
 
 ## 0. Ground rules
 
-- **Bundle ID stays `com.openelsewhere.app` everywhere.** Never rename it. (The page doesn't need it, but don't touch it if you edit any app or config file.)
-- Work on a branch `feature/landing-page` and open a **pull request** against `main`. Do not merge. Claude reviews it and sends it back with fixes.
-- Keep it simple: **static HTML + CSS, no framework, no build step, no JS bundler, no analytics, no cookies, no third-party trackers or fonts from CDNs.** The product promises "no telemetry", and the page must too.
+- **Work in the `LubosBury/bozkovo` repo**, not in OpenElsewhere. Find its local checkout on the Mac (likely `~/DEV/bozkovo`; otherwise `git clone https://github.com/LubosBury/bozkovo`). Read its `CLAUDE.md`/`.claude/skills` (there is a `bozkovo-design-system` skill) and follow them.
+- Branch `feature/openelsewhere-page` from the latest `main` of bozkovo. Open a **pull request**. **Never push to `main`**: Vercel deploys `main` to production. The PR's Vercel preview URL is what Claude reviews.
+- Don't touch the OpenElsewhere repo in this session. **Bundle ID `com.openelsewhere.app`** is only mentioned here for completeness. Never rename it anywhere.
+- Don't change the Purser page's behaviour. You may refactor shared code, as long as Purser's tests and look stay identical.
+- No analytics or third-party trackers. Commit only images the page actually uses, compressed (WebP, each under 300 KB, plus one `og.png`).
 
 ## 1. Goal
 
-A one-page site where anyone can understand what OpenElsewhere does in 10 seconds and download the latest notarized DMG with one click.
+`https://www.bozkovo.org/openelsewhere`: a product page for OpenElsewhere with the same structure, quality and mechanics as `/purser`, reachable from the site's **Projects** menu, with a **Download for Mac** button that always serves the latest notarized DMG.
 
-## 2. Context
+## 2. How the Purser page is built (copy this pattern)
 
-- OpenElsewhere is a free, MIT-licensed macOS menu-bar app (macOS 26+). It becomes the default "browser" and forwards each link to the browser **and profile** you choose, based on the source app and/or the site. Supports Safari, Chrome/Brave/Edge/Vivaldi/Opera, Firefox, Arc, Dia.
-- After handover A, every GitHub release carries a stable asset, so this URL always serves the newest DMG:
-  `https://github.com/LubosBury/OpenElsewhere/releases/latest/download/OpenElsewhere.dmg`
-  If A hasn't shipped yet, build the page anyway and use this URL. It starts working with the first release.
-- Visual language: `docs/design-system/` (tokens in `design/colors.css`, `typography.css`, `spacing.css`, `effects.css`; icon SVGs in `docs/design-system/icon/`). Reuse these tokens. Light and dark via `prefers-color-scheme`.
-- Hosting: **GitHub Pages from this repo**, deployed by GitHub Actions from a `site/` folder. Default URL: `https://lubosbury.github.io/OpenElsewhere/`. A custom domain is optional and decided by the owner later. Support it by documenting how to add `site/CNAME`, but don't create one.
+| Piece | Purser file | What it does |
+|---|---|---|
+| Route | `src/App.tsx` → `<Route path="/purser" element={<Purser />} />`, lazy-loaded | Own route, so the rest of the site never loads it |
+| Page | `src/pages/Purser.tsx` | Own header (`PurserHeader`), sections in `<main>`, then `SiteFooter`. Sets `document.title`. |
+| Sections | `src/components/purser/*` (`HeroSection`, `ClaimsSection`, `PlanDemo`, `ScreensSection`, `FeatureGrid`, `ClaudeDemo`, `SafetySection`, `FinalCta`, `parts.tsx`, `motion.ts`) | Section components with a scoped stylesheet `purser.css` (`pu-` prefix, own tokens) |
+| Download | `src/lib/purserRelease.ts` + `src/components/purser/useLatestRelease.ts` | Asks the GitHub API for the latest release and links the DMG directly. Falls back to the Releases page. Shows version and size. Tested in `src/lib/test_purserRelease.test.ts`. |
+| Nav | `src/components/site/SiteNav.tsx` → `SPOTLIGHT` array | Entry in the Projects menu with icon and one-line note |
+| Link preview | `src/lib/routeMeta.ts` (`PURSER_META`, `withRouteMeta`), `vite.config.ts` (`purserShell` plugin writes `dist/purser/index.html`), `vercel.json` rewrites `/purser` → `/purser/index.html` | Crawlers get the right title, description and OG image without running the SPA |
+| OG image | `public/purser/og.png`, source `scripts/og/purser.html` (rendered with headless Chrome) | 1200×630 |
+| Assets | `public/purser/` (`icon.png`, `*.webp` screenshots) | |
 
 ## 3. Work items
 
-1. `site/index.html`, `site/styles.css`, and `site/assets/` (icon SVG/PNG, 1–2 screenshots, favicon, `og-image.png` 1200×630).
-   - Copy the CSS tokens you need into `site/styles.css`. Don't link into `docs/`, because Pages only serves `site/`.
-   - Screenshots: if none exist in the repo, leave clearly marked placeholders (`assets/screenshot-settings.png`) and list them in the PR as "owner to supply". Don't fake them.
-2. Content, in this order:
-   - **Hero:** icon, name, one-line pitch ("Open every link in the right browser — and the right profile."), a primary **Download for Mac** button (the URL above), and a small "macOS 26 or later · Free & open source" line under it.
-   - **How it works:** 3 short points (pick a source app or site → pick a browser and profile → links go there; everything else falls back to your default).
-   - **Supported browsers:** a simple list with a profile-support note per family (Safari profiles need Accessibility permission; Arc picks the active space).
-   - **Install:** 3 steps (download → drag to Applications → open and click "Make it Default"). Mention the one-time permission prompts (Automation for Arc/Dia/Safari, Accessibility for Safari profiles) so users aren't surprised.
-   - **Privacy:** "No accounts, no analytics. Rules stay on your Mac." Link to `PRIVACY.md` on GitHub. (After handover C, add: "checks GitHub for updates".)
-   - **Footer:** GitHub repo link, releases/changelog link, Buy Me a Coffee (`https://buymeacoffee.com/bozka`), MIT license.
-3. Meta: `<title>`, description, Open Graph + Twitter card tags, `theme-color`, favicon, `lang="en"`.
-4. Accessibility: semantic landmarks, alt text, visible focus, WCAG AA contrast in both themes, works without JS.
-5. Deployment: `.github/workflows/pages.yml` using the official `actions/configure-pages`, `actions/upload-pages-artifact` (path `site`) and `actions/deploy-pages`. Trigger on push to `main` touching `site/**`, plus `workflow_dispatch`. Permissions: `pages: write`, `id-token: write`, `contents: read`.
-6. README: add the landing page link at the top, and make "Download" point to it.
-7. A short `site/README.md`: how to preview locally (`python3 -m http.server -d site`) and how to add a custom domain (create `site/CNAME`, set DNS, enable HTTPS in repo settings).
+1. **Route and page:** `src/pages/OpenElsewhere.tsx`, lazy route `/openelsewhere` in `App.tsx`. Components go in `src/components/openelsewhere/` with a scoped stylesheet `openelsewhere.css` (`oe-` prefix). Reuse generic pieces from `components/purser/parts.tsx`/`motion.ts` by moving them into a shared place (e.g. `src/components/product/`) only if that's clean. Otherwise copy what you need. Prefer the smaller diff.
+2. **Visual identity:** follow Purser's page structure and polish, but use OpenElsewhere's own look: the blue fork icon and Liquid Glass feel. Tokens are in the OpenElsewhere repo at `docs/design-system/design/colors.css` and the icon at `docs/design-system/icon/fork-master.svg`, so copy what you need into `public/openelsewhere/` and the scoped CSS. Dark first, like Purser. Respect `prefers-reduced-motion`.
+3. **Content** (English, like Purser), in order:
+   - **Header** like `PurserHeader`: icon + "OpenElsewhere", Download button, GitHub link.
+   - **Hero:** pill "Free macOS menu-bar app", headline along the lines of "Every link, in the right browser — and the right profile.", sub-line "Slack links in Chrome Work. Mail in Safari Personal. Everything else wherever you like.", Download button with version + size, and a line "macOS 26 or later · Free & open source (MIT)".
+   - **Rules demo** (the PlanDemo equivalent, much simpler): an animated rule sentence "Links from [Slack] to [any site] open in [Safari · Work]" that cycles through 3–4 examples. Pure CSS/React, no real data.
+   - **Screens:** 2–3 screenshots of the real app (Settings › Rules, the app picker, the menu-bar panel). Take them on the Mac from the installed OpenElsewhere 1.1.0, export them as WebP under 300 KB, and put them in `public/openelsewhere/`.
+   - **Feature grid:** per-app rules; site rules (most specific wins); profiles for Safari, Chrome-family and Firefox; opens tabs in your existing window (Arc/Dia too); updates itself (word it as "coming soon" unless auto-update has shipped by the time you finish); free, open source, no account.
+   - **Permissions and privacy** (the SafetySection equivalent): what each macOS prompt means (Default browser, Automation for Arc/Dia/Safari, Accessibility only for Safari profiles, explained plainly), plus "No analytics. Your rules stay on your Mac." Link to `PRIVACY.md` on GitHub.
+   - **Final CTA:** Download + "Buy me a coffee" (`https://buymeacoffee.com/bozka`) + GitHub repo link.
+   - `SiteFooter`.
+4. **Download logic:** generalize `purserRelease.ts` into a small reusable module (e.g. `src/lib/githubRelease.ts` exporting `pickDownload(release, repo)` and `useLatestRelease(repo)`), keep Purser's exports working, and keep `test_purserRelease.test.ts` green. For OpenElsewhere (`LubosBury/OpenElsewhere`):
+   - Prefer the asset named exactly `OpenElsewhere.dmg` (the stable name every release carries), then any `.dmg`.
+   - Fallback href: `https://github.com/LubosBury/OpenElsewhere/releases/latest` (the Releases page), **not** the direct `latest/download/OpenElsewhere.dmg` URL. There may be no published release yet when the page ships, and that URL would 404.
+   - Add tests for the OpenElsewhere case (stable-name preference, no-release fallback).
+5. **Nav:** add an OpenElsewhere entry to `SPOTLIGHT` in `SiteNav.tsx` (`to: "/openelsewhere"`, note "Route links to the right browser", icon `/openelsewhere/icon.png`). Update `test_SiteNav.tsx` if it asserts the list.
+6. **Link preview:** add `OPENELSEWHERE_META` to `routeMeta.ts`. Generalize the `purserShell` Vite plugin to write a shell for every route in a list (`[PURSER_META, OPENELSEWHERE_META]`), and add the matching two rewrites to `vercel.json` **before** the catch-all. Create `scripts/og/openelsewhere.html` and render `public/openelsewhere/og.png` (1200×630) the same way Purser's is rendered.
+7. `npm run lint`, `npm test` and `npm run build` pass. `dist/openelsewhere/index.html` exists with the right OG tags, and `dist/purser/index.html` is unchanged in content.
 
 ## 4. Acceptance criteria
 
-- [ ] `site/` is pure static files: no `package.json`, no build.
-- [ ] The Download button points exactly to `…/releases/latest/download/OpenElsewhere.dmg`.
-- [ ] Lighthouse (mobile) ≥ 95 for Performance, Accessibility, Best Practices, SEO.
-- [ ] No external requests besides GitHub links the user clicks (check the DevTools Network tab: zero third-party requests on load).
-- [ ] Looks right at 375 px, 768 px and 1440 px, in light and dark mode.
-- [ ] The Pages workflow deploys successfully. The owner may first need to set **Settings › Pages › Source: GitHub Actions**; say so in the PR if the deploy fails for that reason.
+- [ ] `/openelsewhere` renders on the Vercel preview, looks at home next to `/purser`, and works at 375 / 768 / 1440 px.
+- [ ] Projects menu lists OpenElsewhere with its icon. Purser is unchanged.
+- [ ] Download button: with no release it opens the Releases page. With a release it links the DMG directly and shows version + size (prove it with the unit test).
+- [ ] View-source of `/openelsewhere` (no JS) has OpenElsewhere's title, description and `og:image`.
+- [ ] Lighthouse (mobile) ≥ 90 for Performance, Accessibility, Best Practices, SEO on the preview. Put the scores in the PR.
+- [ ] No new runtime dependencies. All images compressed. No analytics.
+- [ ] lint, tests and build are green. Purser tests are untouched or still passing.
 
 ## 5. How to verify
 
-1. `python3 -m http.server -d site 8000`, then open `http://localhost:8000` and check both themes and all three widths.
-2. Run Lighthouse in Chrome DevTools and paste the scores into the PR.
-3. After merge: open the Pages URL and click Download. Once a release exists, it downloads `OpenElsewhere.dmg`.
-4. Put desktop and mobile screenshots of the page in the PR.
+1. `npm ci && npm test && npm run lint && npm run build`
+2. `npm run dev` and open `http://localhost:8080/openelsewhere` and `/purser` (regression check).
+3. Push the branch, open the PR, and wait for the Vercel preview. Check view-source of `<preview>/openelsewhere` for the OG tags.
+4. Describe the screenshots of the hero and the full page (desktop + mobile) in the PR description, or upload them as PR attachments. **Don't commit review screenshots.**
 
 ## 6. Order and dependencies
 
-- Needs the stable DMG URL defined in **handover A** (A6). It can be built in parallel with A; the link starts working at A's first release.
-- Independent of **handover C**. When C ships, add the one-line privacy note about update checks.
-- When done, open the PR and stop. Claude reviews it.
+- Independent of handover C (auto-update). It can run in parallel, in a different repo.
+- The download only becomes direct after the owner publishes the first OpenElsewhere release (`scripts/release.sh 1.1.0` in the OpenElsewhere repo). The fallback covers the gap.
+- When done, open the PR and stop. Claude reviews it and the preview.
