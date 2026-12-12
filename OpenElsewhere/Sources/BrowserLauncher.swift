@@ -80,6 +80,11 @@ enum BrowserLauncher {
     static func open(_ url: URL,
                      inBrowser bundleID: String,
                      profileDirectory: String? = nil) async {
+        guard IncomingURL.isAllowed(url) else {
+            logger.warning("Refusing to open URL with disallowed scheme or missing host: \(url.absoluteString, privacy: .private)")
+            return
+        }
+
         guard let browserAppURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
             NSWorkspace.shared.open(url)
             return

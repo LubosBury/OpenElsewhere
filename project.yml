@@ -126,6 +126,7 @@ targets:
       - OpenElsewhere/Sources/SafariProfileParser.swift
       - OpenElsewhere/Sources/SandboxMigration.swift
       - OpenElsewhere/Sources/FeedURLOverride.swift
+      - OpenElsewhere/Sources/IncomingURL.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

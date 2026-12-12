@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 
 /// `NSApplicationDelegate` is itself `@MainActor`-isolated in modern SDKs; the
 /// explicit annotation here makes the isolation of our own methods obvious to
@@ -8,6 +9,8 @@ import Foundation
 /// on the main run loop, so the contract holds at runtime.
 @MainActor
 class AppDelegate: NSObject, NSApplicationDelegate {
+    private let logger = Logger(subsystem: "com.openelsewhere.app", category: "AppDelegate")
+
     /// The `kAEGetURL` handler must be installed in `willFinishLaunching`, not
     /// `didFinishLaunching`. When OpenElsewhere is the default browser and is
     /// not already running, macOS launches it *and* delivers the URL event as
@@ -39,8 +42,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func dispatch(event: NSAppleEventDescriptor) {
-        guard let urlString = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue,
-              let url = URL(string: urlString) else { return }
+        guard let urlString = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue else {
+            return
+        }
+        guard let url = IncomingURL.validated(urlString) else {
+            logger.warning("Dropping rejected incoming URL: \(urlString, privacy: .private)")
+            return
+        }
 
         let senderBundleID = resolveSenderBundleID(from: event)
         let engine = RoutingEngine.shared
