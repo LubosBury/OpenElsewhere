@@ -71,6 +71,13 @@ One `OE` surface card per group (reuse `oeSurface`, `OE.Radius.row`, theme token
 
 Remove `addEmptyRule`'s "next uncovered app" auto-pick and `takenAppBundleIDs`; they don't make sense with cards.
 
+## Menu bar: "New Rule…" and Settings opens General
+
+- In `MenuBarView`, add an action row **"New Rule…"** (shortcut ⌘N) directly above "Settings…". It calls `SettingsRoute.shared.requestNewRule()`, opens the settings window, activates the app and dismisses the panel (same as Settings…).
+- On the Rules tab, a pending `wantsNewRule` opens the `+ Add app` picker anchored to that button (see above), instead of inserting a rule.
+- "Settings…" now always opens on the **General** tab: set `SettingsRoute.shared.requestedTab = .general` before `openWindow`. The `@SceneStorage` default for `selectedTab` changes to `.general`. Onboarding's "first rule" step keeps going to Rules via `requestNewRule()`.
+- The menu bar's rule list follows the grouping: one line per app ("Claude → Chrome · Personal, +1 site rule"), any-app site rules as one line each. Clicking stays as today.
+
 ## Small extra: trailing `*` in sites
 
 Users type globs like `jira.com*`. In `SiteHost.normalize`, strip trailing `*` characters before the trailing-dot trim. `*.` prefix is already handled. Matching stays "host and all subdomains"; paths are still ignored.
@@ -97,6 +104,7 @@ Users type globs like `jira.com*`. In `SiteHost.normalize`, strip trailing `*` c
 5. Setting "all other links" to Default browser removes the app-only rule; the card stays while it has site rules, and disappears when its last rule is deleted.
 6. `+ Add sites` then closing the popover empty leaves no inert row.
 7. Light and dark mode both look right; window at minimum width doesn't clip rows (clauses wrap via `OEFlowLayout` as today).
-8. `xcodebuild test` passes. Settings JSON on disk is byte-compatible with 1.1.3 (same keys, same shape).
+8. Menu bar "New Rule…" opens Settings on Rules with the app picker open; "Settings…" opens on General.
+9. `xcodebuild test` passes. Settings JSON on disk is byte-compatible with 1.1.3 (same keys, same shape).
 
-Put the results of 1 to 8 in the PR description. Don't commit screenshots.
+Put the results of 1 to 9 in the PR description. Don't commit screenshots.
