@@ -7,15 +7,15 @@ enum AppPickerSection: Equatable {
     case all
 }
 
-/// One app entry produced by `AppPickerModel.rows(apps:running:query:taken:)`.
+/// One app entry produced by `AppPickerModel.rows(apps:running:query:hasRule:)`.
 struct AppPickerRow: Identifiable, Equatable {
     let app: AppInfo
     /// `nil` during search (flat list without section headers); `.running` or
     /// `.all` when the search query is empty.
     let section: AppPickerSection?
-    /// True when the app already has another app-only rule and this rule has
-    /// no sites, so picking it would create a shadowed duplicate.
-    let isDisabled: Bool
+    /// True when the app already has rules. Shown as a trailing "has rules"
+    /// hint only — the row stays selectable and keyboard-navigable.
+    let hasRule: Bool
 
     var id: String { app.bundleID }
 }
@@ -42,12 +42,12 @@ enum AppPickerModel {
     ///   against both display name and bundle ID, returning one flat list
     ///   (`section == nil`) ordered by match quality (name prefix, word prefix,
     ///   name substring, bundle ID substring), then running-first, then name.
-    /// - Rows whose bundle ID is in `taken` are marked `isDisabled = true`.
+    /// - Rows whose bundle ID is in `hasRule` are marked `hasRule = true`.
     static func rows(
         apps: [AppInfo],
         running: Set<String>,
         query: String,
-        taken: Set<String>
+        hasRule: Set<String>
     ) -> [AppPickerRow] {
         // Deduplicate by bundle ID while preserving the first entry seen.
         var seen = Set<String>()
@@ -68,10 +68,10 @@ enum AppPickerModel {
                 .sorted(by: compareByName)
 
             let runningRows = runningApps.map {
-                AppPickerRow(app: $0, section: .running, isDisabled: taken.contains($0.bundleID))
+                AppPickerRow(app: $0, section: .running, hasRule: hasRule.contains($0.bundleID))
             }
             let otherRows = otherApps.map {
-                AppPickerRow(app: $0, section: .all, isDisabled: taken.contains($0.bundleID))
+                AppPickerRow(app: $0, section: .all, hasRule: hasRule.contains($0.bundleID))
             }
             return runningRows + otherRows
         }
@@ -97,18 +97,19 @@ enum AppPickerModel {
         }
 
         return matches.map {
-            AppPickerRow(app: $0.app, section: nil, isDisabled: taken.contains($0.app.bundleID))
+            AppPickerRow(app: $0.app, section: nil, hasRule: hasRule.contains($0.app.bundleID))
         }
     }
 
-    /// Ordered list of enabled keyboard-selectable entries currently visible in
-    /// the popover. Disabled rows are excluded so ↑/↓ automatically skips them.
+    /// Ordered list of keyboard-selectable entries currently visible in the
+    /// popover. Every app row is navigable, including apps that already have
+    /// rules.
     static func navigableEntries(rows: [AppPickerRow], isSearching: Bool) -> [AppPickerEntry] {
         var entries: [AppPickerEntry] = []
         if !isSearching {
             entries.append(.anyApp)
         }
-        for row in rows where !row.isDisabled {
+        for row in rows {
             entries.append(.app(row.app.bundleID))
         }
         entries.append(.chooseOther)
@@ -130,19 +131,19 @@ enum AppPickerModel {
         return entries[next]
     }
 
-    /// Default highlight after the search query changes: the first enabled
-    /// matching app during search (so typing "sla" + Return selects Slack), or
-    /// the current selection when browsing with an empty query.
+    /// Default highlight after the search query changes: the first matching
+    /// app during search (so typing "sla" + Return selects Slack), or the
+    /// current selection when browsing with an empty query.
     static func initialHighlight(
         rows: [AppPickerRow],
         isSearching: Bool,
         selectedBundleID: String?
     ) -> AppPickerEntry? {
         if isSearching {
-            return rows.first(where: { !$0.isDisabled }).map { .app($0.app.bundleID) }
+            return rows.first.map { .app($0.app.bundleID) }
         }
         if let selectedBundleID,
-           rows.contains(where: { $0.app.bundleID == selectedBundleID && !$0.isDisabled }) {
+           rows.contains(where: { $0.app.bundleID == selectedBundleID }) {
             return .app(selectedBundleID)
         }
         return .anyApp
