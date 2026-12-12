@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import os
 
 /// Accessibility (AX) bridge for Safari profiles.
 ///
@@ -10,6 +11,8 @@ import Foundation
 /// via `osascript`/System Events, so macOS attributes Accessibility trust to
 /// OpenElsewhere itself).
 enum SafariAccessibility {
+    private static let logger = Logger(subsystem: "com.openelsewhere.app", category: "SafariAccessibility")
+
     static let safariBundleID = "com.apple.Safari"
     static let cacheDefaultsKey = "safariProfilesCache"
 
@@ -86,26 +89,27 @@ enum SafariAccessibility {
     /// succeeded.
     static func pressNewWindowMenuItem(forProfile profileName: String) -> Bool {
         guard isTrusted else {
-            print("OpenElsewhere: Safari profile '\(profileName)' requires Accessibility permission.")
+            logger.notice("Safari profile '\(profileName, privacy: .private)' requires Accessibility permission.")
             return false
         }
 
         guard case .available(let entries) = readNewWindowSubmenu(), !entries.isEmpty else {
-            print("OpenElsewhere: Safari 'File › New Window' profile submenu is unavailable.")
+            logger.warning("Safari 'File › New Window' profile submenu is unavailable.")
             return false
         }
 
         let titles = entries.map(\.title)
         guard let index = SafariProfileParser.matchingMenuItemIndex(forProfile: profileName,
                                                                     menuTitles: titles) else {
-            print("OpenElsewhere: no Safari profile menu item matches '\(profileName)' (found: \(titles)).")
+            let foundTitles = titles.joined(separator: ", ")
+            logger.warning("No Safari profile menu item matches '\(profileName, privacy: .private)' (found: \(foundTitles, privacy: .private)).")
             return false
         }
 
         let target = entries[index]
         let result = AXUIElementPerformAction(target.element, kAXPressAction as CFString)
         if result != .success {
-            print("OpenElsewhere: AXPress on Safari menu item '\(target.title)' failed (AXError \(result.rawValue)).")
+            logger.error("AXPress on Safari menu item '\(target.title, privacy: .private)' failed (AXError \(result.rawValue, privacy: .public)).")
             return false
         }
         return true

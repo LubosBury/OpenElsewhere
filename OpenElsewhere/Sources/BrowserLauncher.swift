@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 
 /// Opens URLs in specific browsers, optionally targeting a named profile.
 ///
@@ -31,6 +32,8 @@ import Foundation
 /// caller (the `AppDelegate` Apple Event handler) is already main-isolated.
 @MainActor
 enum BrowserLauncher {
+
+    private static let logger = Logger(subsystem: "com.openelsewhere.app", category: "BrowserLauncher")
 
     /// UserDefaults key set to `true` when macOS blocks an automation event
     /// with `errAEEventNotPermitted` (-1743). `SettingsView` observes this
@@ -77,23 +80,39 @@ enum BrowserLauncher {
     static func open(_ url: URL,
                      inBrowser bundleID: String,
                      profileDirectory: String? = nil) async {
-        guard let browserAppURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
-            NSWorkspace.shared.open(url)
+        guard IncomingURL.isAllowed(url) else {
+            logger.warning("Refusing to open URL with disallowed scheme or missing host: \(url.absoluteString, privacy: .private)")
             return
         }
 
-        let caps = BrowserCapabilities.forBundleID(bundleID)
+        let effectiveBundleID: String
+        let effectiveProfile: String?
+        if RoutingValidation.isValidTargetBrowser(bundleID: bundleID) {
+            effectiveBundleID = bundleID
+            effectiveProfile = profileDirectory
+        } else {
+            logger.warning("Target bundle ID '\(bundleID, privacy: .public)' is not a registered HTTPS browser; falling back to Safari without profile.")
+            effectiveBundleID = RoutingValidation.fallbackBrowserBundleID
+            effectiveProfile = nil
+        }
+
+        guard let browserAppURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: effectiveBundleID) else {
+            logger.error("Could not locate target browser '\(effectiveBundleID, privacy: .public)'; dropping URL.")
+            return
+        }
+
+        let caps = BrowserCapabilities.forBundleID(effectiveBundleID)
 
         switch caps.family {
-        case .chromium where isStrictSingleInstance(bundleID: bundleID, appURL: browserAppURL):
+        case .chromium where isStrictSingleInstance(bundleID: effectiveBundleID, appURL: browserAppURL):
             // Arc, Dia — a second instance is refused outright, so AppleScript
             // is the only route to tab behaviour. Fall back to a plain open,
             // which yields the popup but at least delivers the URL.
-            if launchViaAppleScript(url: url, bundleID: bundleID) { return }
+            if launchViaAppleScript(url: url, bundleID: effectiveBundleID) { return }
             await openURL(url, inAppAt: browserAppURL)
 
         case .chromium:
-            let profileArgs = chromiumProfileArgs(profileDirectory)
+            let profileArgs = chromiumProfileArgs(effectiveProfile)
             if !profileArgs.isEmpty,
                await launchWithProfile(appURL: browserAppURL,
                                        arguments: profileArgs + [url.absoluteString]) {
@@ -102,7 +121,7 @@ enum BrowserLauncher {
             await openURL(url, inAppAt: browserAppURL)
 
         case .firefox:
-            let profileArgs = firefoxProfileArgs(profileDirectory)
+            let profileArgs = firefoxProfileArgs(effectiveProfile)
             if !profileArgs.isEmpty,
                await launchWithProfile(appURL: browserAppURL,
                                        arguments: profileArgs + ["--new-tab", url.absoluteString]) {
@@ -111,8 +130,8 @@ enum BrowserLauncher {
             await openURL(url, inAppAt: browserAppURL)
 
         case .safari:
-            if let profileDirectory, !profileDirectory.isEmpty,
-               await launchSafariWithProfile(url: url, appURL: browserAppURL, profileName: profileDirectory) {
+            if let effectiveProfile, !effectiveProfile.isEmpty,
+               await launchSafariWithProfile(url: url, appURL: browserAppURL, profileName: effectiveProfile) {
                 return
             }
             await openURL(url, inAppAt: browserAppURL)
@@ -143,12 +162,23 @@ enum BrowserLauncher {
 
     private static func chromiumProfileArgs(_ profile: String?) -> [String] {
         guard let profile, !profile.isEmpty else { return [] }
-        return ["--profile-directory=\(profile)"]
+        guard let validated = RoutingValidation.validatedChromiumProfileDirectory(profile) else {
+            logger.warning("Dropping invalid Chromium profile directory '\(profile, privacy: .private)'; opening without profile.")
+            return []
+        }
+        return ["--profile-directory=\(validated)"]
     }
 
     private static func firefoxProfileArgs(_ profile: String?) -> [String] {
         guard let profile, !profile.isEmpty else { return [] }
-        return ["--profile", profile]
+        guard let validated = RoutingValidation.validatedFirefoxProfilePath(
+            profile,
+            supportDirectory: ProfileDiscovery.firefoxSupportDirectory
+        ) else {
+            logger.warning("Dropping invalid Firefox profile path '\(profile, privacy: .private)'; opening without profile.")
+            return []
+        }
+        return ["--profile", validated]
     }
 
     // MARK: - AppleScript helpers
@@ -190,7 +220,7 @@ enum BrowserLauncher {
             _ = try await NSWorkspace.shared.openApplication(at: appURL, configuration: configuration)
             return true
         } catch {
-            print("OpenElsewhere: openApplication(\(appURL.lastPathComponent)) failed: \(error.localizedDescription)")
+            logger.error("openApplication(\(appURL.lastPathComponent, privacy: .public)) failed: \(error.localizedDescription, privacy: .public)")
             return false
         }
     }
@@ -206,7 +236,7 @@ enum BrowserLauncher {
                                                   withApplicationAt: appURL,
                                                   configuration: configuration)
         } catch {
-            print("OpenElsewhere: open(\(url.absoluteString)) in \(appURL.lastPathComponent) failed: \(error.localizedDescription)")
+            logger.error("open(\(url.absoluteString, privacy: .private)) in \(appURL.lastPathComponent, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
             NSWorkspace.shared.open(url)
         }
     }
@@ -256,7 +286,7 @@ enum BrowserLauncher {
 
         if let info = errorInfo {
             let code = (info[NSAppleScript.errorNumber] as? Int) ?? 0
-            print("OpenElsewhere: AppleScript for \(targetName) failed (\(code)): \(info)")
+            logger.error("AppleScript for \(targetName, privacy: .public) failed (\(code, privacy: .public)): \(String(describing: info), privacy: .private)")
 
             if code == errAEEventNotPermitted {
                 UserDefaults.standard.set(true, forKey: automationDeniedDefaultsKey)
@@ -317,7 +347,7 @@ enum BrowserLauncher {
         // Creating a new profile window (or waiting for Safari's AX File menu
         // after a cold launch) requires Accessibility permission.
         guard SafariAccessibility.isTrusted else {
-            print("OpenElsewhere: Safari profile '\(profileName)' requires Accessibility permission to open a new profile window; falling back to default profile.")
+            logger.notice("Safari profile '\(profileName, privacy: .private)' requires Accessibility permission to open a new profile window; falling back to default profile.")
             return false
         }
 
@@ -327,7 +357,7 @@ enum BrowserLauncher {
             do {
                 _ = try await NSWorkspace.shared.openApplication(at: appURL, configuration: config)
             } catch {
-                print("OpenElsewhere: failed to launch Safari for profile '\(profileName)': \(error.localizedDescription)")
+                logger.error("Failed to launch Safari for profile '\(profileName, privacy: .private)': \(error.localizedDescription, privacy: .public)")
                 return false
             }
 
@@ -341,7 +371,7 @@ enum BrowserLauncher {
                 try? await Task.sleep(nanoseconds: 100_000_000)
             }
             guard menuReady else {
-                print("OpenElsewhere: Safari launched but AX File menu did not become ready within 5 s; falling back.")
+                logger.warning("Safari launched but AX File menu did not become ready within 5 s; falling back.")
                 return false
             }
 
@@ -360,7 +390,7 @@ enum BrowserLauncher {
         // AX-press `File › New Window › New <Profile> Window`, wait up to 3 s
         // for the new window to appear, then load `url` into it.
         guard let existingWindowIDs = fetchSafariWindowIDs() else {
-            print("OpenElsewhere: could not read Safari window IDs before creating profile window; falling back.")
+            logger.warning("Could not read Safari window IDs before creating profile window; falling back.")
             return false
         }
 
@@ -379,7 +409,7 @@ enum BrowserLauncher {
         }
 
         guard let targetWindowID = newWindowID else {
-            print("OpenElsewhere: pressed Safari menu for '\(profileName)' but no new window appeared within 3 s; falling back.")
+            logger.warning("Pressed Safari menu for '\(profileName, privacy: .private)' but no new window appeared within 3 s; falling back.")
             return false
         }
 
@@ -400,7 +430,7 @@ enum BrowserLauncher {
         end tell
         """
         guard runAppleScript(loadScript, targetName: safariScriptingName) != nil else {
-            print("OpenElsewhere: failed to set URL in new Safari '\(profileName)' window; falling back.")
+            logger.error("Failed to set URL in new Safari '\(profileName, privacy: .private)' window; falling back.")
             return false
         }
         return true

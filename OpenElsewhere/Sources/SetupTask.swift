@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import os
 
 /// The one-time setup work the app can ask for, and the single place that
 /// decides what is still outstanding.
@@ -200,6 +201,8 @@ extension SetupTask {
 
 enum DefaultBrowser {
 
+    private static let logger = Logger(subsystem: "com.openelsewhere.app", category: "DefaultBrowser")
+
     /// Whether macOS currently sends `https` links to OpenElsewhere.
     ///
     /// Deliberately never opens the resolved app bundle. The obvious
@@ -239,7 +242,7 @@ enum DefaultBrowser {
             NSWorkspace.shared.setDefaultApplication(at: appURL,
                                                      toOpenURLsWithScheme: scheme) { error in
                 if let error {
-                    print("OpenElsewhere: setDefaultApplication(\(scheme)) failed: \(error.localizedDescription)")
+                    Self.logger.error("setDefaultApplication(\(scheme, privacy: .public)) failed: \(error.localizedDescription, privacy: .public)")
                 }
                 group.leave()
             }

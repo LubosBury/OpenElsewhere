@@ -52,15 +52,16 @@ enum DestinationList {
     /// Resolve a stored (browser, profile) pair back to a list entry.
     ///
     /// A profile can disappear — the user deletes it in Chrome, or the rule
-    /// was made on another Mac — so fall back to the bare browser entry, then
-    /// to the first entry, rather than showing an empty chip.
+    /// was made on another Mac — so fall back to the bare browser entry. If
+    /// the stored browser itself is not in the installed-browsers list, return
+    /// `nil` so callers display the stored target alongside a validation
+    /// warning rather than disguising it as a different browser.
     static func match(_ list: [Destination],
                       browserBundleID: String,
                       profileDirectoryName: String?) -> Destination? {
         list.first { $0.browserBundleID == browserBundleID
                   && $0.profileDirectoryName == profileDirectoryName }
         ?? list.first { $0.browserBundleID == browserBundleID && $0.profileDirectoryName == nil }
-        ?? list.first
     }
 
     /// Display label for a stored pair without needing the full list — used by

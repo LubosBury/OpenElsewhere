@@ -37,7 +37,7 @@ if [[ -z "${DEVELOPER_DIR:-}" ]] && [[ -d /Applications/Xcode.app ]]; then
   export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 fi
 
-for tool in xcodegen create-dmg xcodebuild codesign spctl security xcrun; do
+for tool in xcodegen create-dmg xcodebuild codesign spctl security xcrun python3; do
   command -v "${tool}" >/dev/null || {
     echo "Missing dependency: ${tool}" >&2
     echo "  brew install xcodegen create-dmg" >&2
@@ -151,6 +151,28 @@ if [[ -d "${SPARKLE_FW}" ]]; then
   verify_signed_binary "${SPARKLE_FW}"
 fi
 echo "    hardened runtime and Developer ID Application (${TEAM_ID}) confirmed on app and embedded Sparkle"
+
+echo "==> Verifying shipped entitlements on ${APP_PATH}"
+ENTITLEMENTS_XML="$(codesign -d --entitlements - --xml "${APP_PATH}" 2>/dev/null)"
+printf '%s\n' "${ENTITLEMENTS_XML}"
+python3 - "${ENTITLEMENTS_XML}" <<'PY'
+import plistlib
+import sys
+
+raw = sys.argv[1].encode("utf-8")
+if not raw.strip():
+    sys.exit("FAIL: codesign returned empty entitlements XML.")
+
+entitlements = plistlib.loads(raw)
+expected = {"com.apple.security.automation.apple-events": True}
+if entitlements != expected:
+    sys.exit(
+        "FAIL: shipped entitlements do not match the expected allowlist.\n"
+        f"  expected: {expected}\n"
+        f"  actual:   {entitlements}"
+    )
+PY
+echo "    entitlements verified: com.apple.security.automation.apple-events only"
 
 echo "==> Building DMG"
 rm -f "${DMG_PATH}"
