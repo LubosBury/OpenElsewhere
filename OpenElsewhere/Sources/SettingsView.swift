@@ -311,8 +311,19 @@ struct SettingsView: View {
 
     // MARK: - Rules tab
 
+    /// Rules kept in `siteRules` even while their site list is empty: newly
+    /// created drafts (before the popover opens) and whichever site rule
+    /// currently has its site popover open.
+    private var pinnedSiteRuleIDs: Set<UUID> {
+        var ids = draftSiteRuleIDs
+        if let editingSitesRuleID {
+            ids.insert(editingSitesRuleID)
+        }
+        return ids
+    }
+
     private var ruleGroups: [RuleGroup] {
-        RuleGroups.build(routingEngine.rules, draftSiteRuleIDs: draftSiteRuleIDs)
+        RuleGroups.build(routingEngine.rules, draftSiteRuleIDs: pinnedSiteRuleIDs)
     }
 
     private var existingAppGroupBundleIDs: Set<String> {
@@ -450,7 +461,10 @@ struct SettingsView: View {
     }
 
     private func siteRuleRow(_ rule: RoutingRule) -> some View {
-        let warning = draftSiteRuleIDs.contains(rule.id) ? nil : ruleWarning(rule)
+        let warning = (draftSiteRuleIDs.contains(rule.id)
+                       || (editingSitesRuleID == rule.id && rule.siteHosts.isEmpty))
+            ? nil
+            : ruleWarning(rule)
 
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top, spacing: 6) {
@@ -732,8 +746,12 @@ struct SettingsView: View {
         openSites(for: id)
     }
 
+    /// Cleans up after any site rule's popover closes: drops its draft marker
+    /// (if any) and deletes the rule if no sites remain, so clearing all sites
+    /// from an existing exception removes it instead of turning it into an
+    /// app-only or inert rule.
     private func finishSiteEditing(ruleID: UUID) {
-        guard draftSiteRuleIDs.remove(ruleID) != nil else { return }
+        draftSiteRuleIDs.remove(ruleID)
         if let rule = routingEngine.rules.first(where: { $0.id == ruleID }),
            rule.siteHosts.isEmpty {
             withAnimation(OE.springTight) {

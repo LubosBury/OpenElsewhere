@@ -29,8 +29,8 @@ enum RuleGroups {
     ///   omitted when empty. Inert rules (no app, no sites) land in its
     ///   `siteRules` so the existing inert warning still shows.
     /// - Rules whose IDs are in `draftSiteRuleIDs` (newly created via
-    ///   `+ Add sites` while the site popover is open) stay in `siteRules`
-    ///   even before their first site is committed.
+    ///   `+ Add sites`, or an existing site rule whose site popover is open)
+    ///   stay in `siteRules` even while their `siteHosts` list is empty.
     static func build(_ rules: [RoutingRule], draftSiteRuleIDs: Set<UUID> = []) -> [RuleGroup] {
         var appGroups: [RuleGroup] = []
         var appIndexByBundleID: [String: Int] = [:]

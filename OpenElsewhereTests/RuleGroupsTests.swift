@@ -104,6 +104,18 @@ final class RuleGroupsTests: XCTestCase {
         XCTAssertEqual(groups[0].duplicateDefaults, [])
     }
 
+    func test_build_ruleIDInDraftSetWithEmptySites_withoutDefault_staysInSiteRules() {
+        let clearedSite = RoutingRule(sourceAppBundleID: claude, siteHosts: [], targetBrowserBundleID: "com.google.Chrome")
+        let otherSite = RoutingRule(sourceAppBundleID: claude, siteHosts: ["github.com"], targetBrowserBundleID: "company.thebrowser.Browser")
+
+        let groups = RuleGroups.build([clearedSite, otherSite], draftSiteRuleIDs: [clearedSite.id])
+
+        XCTAssertEqual(groups.count, 1)
+        XCTAssertNil(groups[0].defaultRule)
+        XCTAssertEqual(groups[0].siteRules, [clearedSite, otherSite])
+        XCTAssertEqual(groups[0].duplicateDefaults, [])
+    }
+
     func test_menuBarDestinationSummary() {
         XCTAssertEqual(
             RuleGroups.menuBarDestinationSummary(defaultDestination: "Chrome · Personal", siteRuleCount: 1),
