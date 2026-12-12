@@ -1,6 +1,6 @@
 cask "openelsewhere" do
-  version "1.0.0"
-  sha256 "REPLACE_WITH_SHA256_FROM_build-dmg.sh"
+  version "1.1.5"
+  sha256 "7779f85761619d8da8b4dbb5abda16c801f8a71758df9efa3b4a8ea6222511c7"
 
   url "https://github.com/LubosBury/OpenElsewhere/releases/download/v#{version}/OpenElsewhere-#{version}.dmg"
   name "OpenElsewhere"
