@@ -66,9 +66,11 @@ OpenElsewhere is distributed as a Developer ID-signed, notarized DMG. No Gatekee
 ### Option B — Homebrew
 
 ```bash
-brew tap lubosbury/openelsewhere
-brew install --cask openelsewhere
+brew tap lubosbury/openelsewhere https://github.com/LubosBury/OpenElsewhere
+brew install --cask lubosbury/openelsewhere/openelsewhere
 ```
+
+The cask lives in this repository (`Casks/openelsewhere.rb`), so the tap needs the explicit URL. Homebrew 6 only loads casks from third-party taps you trust; installing by the full name (`lubosbury/openelsewhere/openelsewhere`) trusts just this cask.
 
 Homebrew also handles upgrades (`brew upgrade --cask openelsewhere`). No `--no-quarantine` flag is needed — the app is notarized.
 
