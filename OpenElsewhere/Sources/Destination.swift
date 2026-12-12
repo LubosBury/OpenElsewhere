@@ -72,7 +72,7 @@ enum DestinationList {
         guard let profileDirectoryName, !profileDirectoryName.isEmpty else {
             return browserName
         }
-        if let match = ProfileDiscovery.profiles(forBrowser: browserBundleID)
+        if let match = ProfileLabelCache.shared.profiles(forBrowser: browserBundleID)
             .first(where: { $0.directoryName == profileDirectoryName }) {
             return "\(browserName) · \(match.displayName)"
         }
@@ -94,5 +94,45 @@ enum DestinationList {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
         else { return nil }
         return NSWorkspace.shared.icon(forFile: url.path)
+    }
+}
+
+/// Short-lived memo of profile lists for display labels.
+///
+/// `DestinationList.label` runs inside SwiftUI `body`, which re-evaluates on
+/// every hover change in the menu-bar panel. Uncached, each pass re-read and
+/// re-parsed Chromium's `Local State` JSON (often hundreds of KB) and, for
+/// Safari, walked Safari's menu bar over Accessibility. Profile names change
+/// rarely, so a few seconds of staleness in a label is harmless; the pickers
+/// in Settings still call `ProfileDiscovery` directly and stay fresh.
+final class ProfileLabelCache: @unchecked Sendable {
+    static let shared = ProfileLabelCache()
+    static let ttl: TimeInterval = 30
+
+    private struct Entry {
+        let fetchedAt: Date
+        let profiles: [BrowserProfile]
+    }
+
+    private let lock = NSLock()
+    private var entries: [String: Entry] = [:]
+    private let discover: (String) -> [BrowserProfile]
+
+    init(discover: @escaping (String) -> [BrowserProfile] = { ProfileDiscovery.profiles(forBrowser: $0) }) {
+        self.discover = discover
+    }
+
+    func profiles(forBrowser bundleID: String, now: Date = Date()) -> [BrowserProfile] {
+        lock.lock()
+        let cached = entries[bundleID]
+        lock.unlock()
+        if let cached, now.timeIntervalSince(cached.fetchedAt) < Self.ttl {
+            return cached.profiles
+        }
+        let fresh = discover(bundleID)
+        lock.lock()
+        entries[bundleID] = Entry(fetchedAt: now, profiles: fresh)
+        lock.unlock()
+        return fresh
     }
 }
