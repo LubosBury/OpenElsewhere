@@ -6,6 +6,7 @@
 | A | [A-single-dmg-build.md](A-single-dmg-build.md) | implementační agent | **první** |
 | B | [B-landing-page.md](B-landing-page.md) | implementační agent | po A (nebo paralelně, odkaz začne fungovat s prvním releasem) |
 | C | [C-auto-update.md](C-auto-update.md) | implementační agent | po merge A, nezávisle na B |
+| H | [H-multiple-rules-per-app.md](H-multiple-rules-per-app.md) | implementační agent | po merge G (1.1.3), vydat jako 1.1.4 |
 
 Handovery jsou anglicky, protože repo, kód i commity jsou anglicky a agentovi to sedí líp.
 
