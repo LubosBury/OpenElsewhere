@@ -106,16 +106,8 @@ enum RoutingValidation {
             return nil
         }
 
-        let profilesRoot = supportDirectory
-            .appendingPathComponent("Profiles")
-            .standardizedFileURL
-            .resolvingSymlinksInPath()
-            .standardizedFileURL
-
-        let candidate = URL(fileURLWithPath: raw)
-            .standardizedFileURL
-            .resolvingSymlinksInPath()
-            .standardizedFileURL
+        let profilesRoot = canonicalURL(for: supportDirectory.appendingPathComponent("Profiles"))
+        let candidate = canonicalURL(for: URL(fileURLWithPath: raw))
 
         let rootPath = profilesRoot.path
         let rootPrefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
@@ -126,6 +118,39 @@ enum RoutingValidation {
             return nil
         }
         return candidatePath
+    }
+
+    /// Resolves `..` segments and symlinks even when trailing path components
+    /// do not exist yet on disk (`URL.resolvingSymlinksInPath()` leaves
+    /// intermediate symlinks unresolved if the full path does not exist).
+    private static func canonicalURL(for url: URL) -> URL {
+        var current = url.standardizedFileURL
+        var trailing: [String] = []
+        let fm = FileManager.default
+
+        while current.path != "/" {
+            if (try? fm.attributesOfItem(atPath: current.path)) != nil {
+                break
+            }
+            trailing.append(current.lastPathComponent)
+            current.deleteLastPathComponent()
+        }
+
+        if fm.fileExists(atPath: current.path) {
+            current = current.resolvingSymlinksInPath().standardizedFileURL
+        } else if let dest = try? fm.destinationOfSymbolicLink(atPath: current.path) {
+            let targetURL = dest.hasPrefix("/")
+                ? URL(fileURLWithPath: dest)
+                : current.deletingLastPathComponent().appendingPathComponent(dest)
+            current = targetURL.standardizedFileURL.resolvingSymlinksInPath().standardizedFileURL
+        } else {
+            current = current.resolvingSymlinksInPath().standardizedFileURL
+        }
+
+        for component in trailing.reversed() {
+            current.appendPathComponent(component)
+        }
+        return current.standardizedFileURL
     }
 
     /// Checks a stored `(browserBundleID, profileDirectoryName)` pair for
