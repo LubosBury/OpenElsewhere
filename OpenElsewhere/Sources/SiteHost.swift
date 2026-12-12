@@ -11,9 +11,10 @@ enum SiteHost {
     /// cannot be one.
     ///
     /// Accepts a pasted URL (`https://drive.google.com/drive/u/0`), a host
-    /// with port, userinfo, a leading `*.` or `www.`, or a trailing dot —
-    /// all reduce to `drive.google.com`. Rejects empty input, anything with
-    /// whitespace inside, and single labels like `localhost`.
+    /// with port, userinfo, a leading `*.` or `www.`, trailing `*` globs
+    /// (`jira.com*`), or a trailing dot — all reduce to the bare host. Rejects
+    /// empty input, anything with whitespace inside, and single labels like
+    /// `localhost`.
     static func normalize(_ input: String) -> String? {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
@@ -45,6 +46,7 @@ enum SiteHost {
         // which is what every site already means.
         while host.hasPrefix(".") { host.removeFirst() }
         if host.hasPrefix("www.") { host.removeFirst(4) }
+        while host.hasSuffix("*") { host.removeLast() }
         while host.hasSuffix(".") { host.removeLast() }
 
         // Only a well-formed hostname can ever equal a link's host; anything
