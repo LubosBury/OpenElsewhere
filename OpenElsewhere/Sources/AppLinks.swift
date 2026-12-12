@@ -6,7 +6,7 @@ enum AppLinks {
     static let releaseNotes = URL(string: "https://github.com/LubosBury/OpenElsewhere/releases")!
     static let privacy = URL(string: "https://github.com/LubosBury/OpenElsewhere/blob/main/PRIVACY.md")!
     static let support = URL(string: "https://github.com/LubosBury/OpenElsewhere/issues")!
-    static let buyMeACoffee = URL(string: "https://buymeacoffee.com/bozka")!
+    static let sponsor = URL(string: "https://github.com/sponsors/LubosBury")!
 
     static var versionString: String {
         let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"

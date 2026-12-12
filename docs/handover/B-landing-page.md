@@ -33,7 +33,7 @@ A one-page site where anyone can understand what OpenElsewhere does in 10 second
    - **Supported browsers:** a simple list with a profile-support note per family (Safari profiles need Accessibility permission; Arc picks the active space).
    - **Install:** 3 steps (download → drag to Applications → open and click "Make it Default"). Mention the one-time permission prompts (Automation for Arc/Dia/Safari, Accessibility for Safari profiles) so users aren't surprised.
    - **Privacy:** "No accounts, no analytics. Rules stay on your Mac." Link to `PRIVACY.md` on GitHub. (After handover C, add: "checks GitHub for updates".)
-   - **Footer:** GitHub repo link, releases/changelog link, Buy Me a Coffee (`https://buymeacoffee.com/bozka`), MIT license.
+   - **Footer:** GitHub repo link, releases/changelog link, GitHub Sponsors (`https://github.com/sponsors/LubosBury`), MIT license.
 3. Meta: `<title>`, description, Open Graph + Twitter card tags, `theme-color`, favicon, `lang="en"`.
 4. Accessibility: semantic landmarks, alt text, visible focus, WCAG AA contrast in both themes, works without JS.
 5. Deployment: `.github/workflows/pages.yml` using the official `actions/configure-pages`, `actions/upload-pages-artifact` (path `site`) and `actions/deploy-pages`. Trigger on push to `main` touching `site/**`, plus `workflow_dispatch`. Permissions: `pages: write`, `id-token: write`, `contents: read`.

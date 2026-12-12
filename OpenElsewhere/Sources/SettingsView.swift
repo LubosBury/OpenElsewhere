@@ -920,12 +920,12 @@ struct SettingsView: View {
 
     private var supportRow: some View {
         HStack(spacing: 12) {
-            rowText("Buy me a coffee", "One-off, no unlocks. Thank you either way.")
+            rowText("Sponsor on GitHub", "One-off or monthly, no unlocks. Thank you either way.")
             Spacer(minLength: 8)
-            Link(destination: AppLinks.buyMeACoffee) {
+            Link(destination: AppLinks.sponsor) {
                 HStack(spacing: 6) {
-                    Image(systemName: "cup.and.saucer.fill")
-                    Text("Buy Me a Coffee")
+                    Image(systemName: "heart.fill")
+                    Text("Sponsor")
                 }
                 .font(OEFont.button)
                 .foregroundStyle(t.textPrimary)
