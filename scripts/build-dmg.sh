@@ -155,11 +155,11 @@ echo "    hardened runtime and Developer ID Application (${TEAM_ID}) confirmed o
 echo "==> Verifying shipped entitlements on ${APP_PATH}"
 ENTITLEMENTS_XML="$(codesign -d --entitlements - --xml "${APP_PATH}" 2>/dev/null)"
 printf '%s\n' "${ENTITLEMENTS_XML}"
-python3 - <<'PY' <<<"${ENTITLEMENTS_XML}"
+python3 - "${ENTITLEMENTS_XML}" <<'PY'
 import plistlib
 import sys
 
-raw = sys.stdin.buffer.read()
+raw = sys.argv[1].encode("utf-8")
 if not raw.strip():
     sys.exit("FAIL: codesign returned empty entitlements XML.")
 
