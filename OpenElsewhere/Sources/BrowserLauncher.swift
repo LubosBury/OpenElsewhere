@@ -85,23 +85,34 @@ enum BrowserLauncher {
             return
         }
 
-        guard let browserAppURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
-            NSWorkspace.shared.open(url)
+        let effectiveBundleID: String
+        let effectiveProfile: String?
+        if RoutingValidation.isValidTargetBrowser(bundleID: bundleID) {
+            effectiveBundleID = bundleID
+            effectiveProfile = profileDirectory
+        } else {
+            logger.warning("Target bundle ID '\(bundleID, privacy: .public)' is not a registered HTTPS browser; falling back to Safari without profile.")
+            effectiveBundleID = RoutingValidation.fallbackBrowserBundleID
+            effectiveProfile = nil
+        }
+
+        guard let browserAppURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: effectiveBundleID) else {
+            logger.error("Could not locate target browser '\(effectiveBundleID, privacy: .public)'; dropping URL.")
             return
         }
 
-        let caps = BrowserCapabilities.forBundleID(bundleID)
+        let caps = BrowserCapabilities.forBundleID(effectiveBundleID)
 
         switch caps.family {
-        case .chromium where isStrictSingleInstance(bundleID: bundleID, appURL: browserAppURL):
+        case .chromium where isStrictSingleInstance(bundleID: effectiveBundleID, appURL: browserAppURL):
             // Arc, Dia — a second instance is refused outright, so AppleScript
             // is the only route to tab behaviour. Fall back to a plain open,
             // which yields the popup but at least delivers the URL.
-            if launchViaAppleScript(url: url, bundleID: bundleID) { return }
+            if launchViaAppleScript(url: url, bundleID: effectiveBundleID) { return }
             await openURL(url, inAppAt: browserAppURL)
 
         case .chromium:
-            let profileArgs = chromiumProfileArgs(profileDirectory)
+            let profileArgs = chromiumProfileArgs(effectiveProfile)
             if !profileArgs.isEmpty,
                await launchWithProfile(appURL: browserAppURL,
                                        arguments: profileArgs + [url.absoluteString]) {
@@ -110,7 +121,7 @@ enum BrowserLauncher {
             await openURL(url, inAppAt: browserAppURL)
 
         case .firefox:
-            let profileArgs = firefoxProfileArgs(profileDirectory)
+            let profileArgs = firefoxProfileArgs(effectiveProfile)
             if !profileArgs.isEmpty,
                await launchWithProfile(appURL: browserAppURL,
                                        arguments: profileArgs + ["--new-tab", url.absoluteString]) {
@@ -119,8 +130,8 @@ enum BrowserLauncher {
             await openURL(url, inAppAt: browserAppURL)
 
         case .safari:
-            if let profileDirectory, !profileDirectory.isEmpty,
-               await launchSafariWithProfile(url: url, appURL: browserAppURL, profileName: profileDirectory) {
+            if let effectiveProfile, !effectiveProfile.isEmpty,
+               await launchSafariWithProfile(url: url, appURL: browserAppURL, profileName: effectiveProfile) {
                 return
             }
             await openURL(url, inAppAt: browserAppURL)
@@ -151,12 +162,23 @@ enum BrowserLauncher {
 
     private static func chromiumProfileArgs(_ profile: String?) -> [String] {
         guard let profile, !profile.isEmpty else { return [] }
-        return ["--profile-directory=\(profile)"]
+        guard let validated = RoutingValidation.validatedChromiumProfileDirectory(profile) else {
+            logger.warning("Dropping invalid Chromium profile directory '\(profile, privacy: .private)'; opening without profile.")
+            return []
+        }
+        return ["--profile-directory=\(validated)"]
     }
 
     private static func firefoxProfileArgs(_ profile: String?) -> [String] {
         guard let profile, !profile.isEmpty else { return [] }
-        return ["--profile", profile]
+        guard let validated = RoutingValidation.validatedFirefoxProfilePath(
+            profile,
+            supportDirectory: ProfileDiscovery.firefoxSupportDirectory
+        ) else {
+            logger.warning("Dropping invalid Firefox profile path '\(profile, privacy: .private)'; opening without profile.")
+            return []
+        }
+        return ["--profile", validated]
     }
 
     // MARK: - AppleScript helpers

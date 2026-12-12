@@ -235,23 +235,43 @@ struct SettingsView: View {
 
     // MARK: - General tab
 
+    private var defaultDestinationWarning: String? {
+        destinationIssue(browserBundleID: routingEngine.defaultBrowserBundleID,
+                         profileDirectoryName: routingEngine.defaultProfileDirectoryName)?.warningMessage
+    }
+
     private var generalTab: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let defaultWarning = defaultDestinationWarning
+
+        return VStack(alignment: .leading, spacing: 10) {
             OEEyebrow(text: "Fallback", theme: t)
 
-            HStack(spacing: 12) {
-                rowText("Default browser",
-                        "Used when no rule matches.")
-                Spacer(minLength: 8)
-                destinationMenu(
-                    browserBundleID: routingEngine.defaultBrowserBundleID,
-                    profileDirectoryName: routingEngine.defaultProfileDirectoryName
-                ) { destination in
-                    routingEngine.defaultBrowserBundleID = destination.browserBundleID
-                    routingEngine.defaultProfileDirectoryName = destination.profileDirectoryName
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 12) {
+                    rowText("Default browser",
+                            "Used when no rule matches.")
+                    Spacer(minLength: 8)
+                    destinationMenu(
+                        browserBundleID: routingEngine.defaultBrowserBundleID,
+                        profileDirectoryName: routingEngine.defaultProfileDirectoryName
+                    ) { destination in
+                        routingEngine.defaultBrowserBundleID = destination.browserBundleID
+                        routingEngine.defaultProfileDirectoryName = destination.profileDirectoryName
+                    }
+                }
+
+                if let defaultWarning {
+                    Text(defaultWarning)
+                        .font(OEFont.hint)
+                        .foregroundStyle(t.warn)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .oeInsetRow(t)
+            .padding(.horizontal, OE.Pad.rowX)
+            .padding(.vertical, OE.Pad.rowY)
+            .oeSurface(defaultWarning == nil ? t.surfaceInset : t.warnSoft,
+                       border: defaultWarning == nil ? t.borderInset : t.warnLine,
+                       radius: OE.Radius.row)
 
             HStack(spacing: 12) {
                 rowText("Launch at login", "Keep routing after a restart.")
@@ -283,6 +303,10 @@ struct SettingsView: View {
 
             if routingEngine.showsUnreadableSiteRulesNotice {
                 unreadableSiteRulesNotice
+            }
+
+            if let defaultWarning = defaultDestinationWarning {
+                invalidDefaultBrowserNotice(defaultWarning)
             }
 
             if routingEngine.rules.isEmpty {
@@ -461,17 +485,71 @@ struct SettingsView: View {
         }
     }
 
-    /// Why a rule can't fire, if it can't: it has neither an app nor a site,
-    /// or an earlier app-only rule for the same app already covers it.
+    /// Why a rule can't fire or will fall back: it has neither an app nor a
+    /// site, its target browser/profile failed validation, or an earlier
+    /// app-only rule for the same app already covers it.
     private func ruleWarning(_ rule: RoutingRule) -> String? {
         if rule.isInert {
             return "Pick an app or add a site — until then this rule does nothing."
+        }
+        if let issue = destinationIssue(browserBundleID: rule.targetBrowserBundleID,
+                                        profileDirectoryName: rule.profileDirectoryName) {
+            return issue.warningMessage
         }
         if RuleResolver.isShadowed(rule, in: routingEngine.rules) {
             let appName = appDisplayName(for: rule.sourceAppBundleID ?? "")
             return "Another rule for \(appName) already covers this — this one never fires."
         }
         return nil
+    }
+
+    private func destinationIssue(browserBundleID: String,
+                                  profileDirectoryName: String?) -> RoutingValidation.DestinationIssue? {
+        let family: RoutingValidation.ProfileFamily
+        switch BrowserCapabilities.forBundleID(browserBundleID).family {
+        case .chromium: family = .chromium
+        case .firefox: family = .firefox
+        case .safari: family = .safari
+        case .unknown: family = .unknown
+        }
+
+        let knownProfiles: Set<String>? = destinations.isEmpty
+            ? nil
+            : Set(destinations
+                .filter { $0.browserBundleID == browserBundleID }
+                .compactMap(\.profileDirectoryName))
+
+        return RoutingValidation.validateDestination(
+            browserBundleID: browserBundleID,
+            profileDirectoryName: profileDirectoryName,
+            profileFamily: family,
+            firefoxSupportDirectory: ProfileDiscovery.firefoxSupportDirectory,
+            isTargetBrowserValid: RoutingValidation.isValidTargetBrowser(bundleID: browserBundleID),
+            knownProfileDirectories: knownProfiles
+        )
+    }
+
+    /// Shown on the Rules tab when the fallback default browser in General
+    /// failed validation, so the warning is visible regardless of which tab
+    /// Settings opens on.
+    private func invalidDefaultBrowserNotice(_ warning: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(t.warn)
+            Text("Default browser: \(warning)")
+                .font(OEFont.rowSubtitle)
+                .foregroundStyle(t.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button("Fix in General") {
+                selectedTab = .general
+            }
+            .buttonStyle(OETextButtonStyle(color: t.warn))
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .oeSurface(t.warnSoft, border: t.warnLine, radius: OE.Radius.row)
     }
 
     /// Bundle IDs of apps that already have another app-only rule. A second
@@ -659,7 +737,7 @@ struct SettingsView: View {
         return OEChipMenu(title: current?.label
                           ?? DestinationList.label(browserBundleID: browserBundleID,
                                                    profileDirectoryName: profileDirectoryName),
-                          icon: current?.icon) {
+                          icon: current?.icon ?? DestinationList.appIcon(for: browserBundleID)) {
             ForEach(destinations) { destination in
                 Button {
                     onSelect(destination)
@@ -737,15 +815,19 @@ struct SettingsView: View {
     /// app has one, adds an "Any app" rule and opens its site editor instead —
     /// never replacing or deleting an existing rule.
     private func addEmptyRule() {
+        let defaultIsValid = RoutingValidation.isValidTargetBrowser(bundleID: routingEngine.defaultBrowserBundleID)
+        let targetBrowser = defaultIsValid ? routingEngine.defaultBrowserBundleID : RoutingValidation.fallbackBrowserBundleID
+        let targetProfile = defaultIsValid ? routingEngine.defaultProfileDirectoryName : nil
+
         let covered = Set(routingEngine.rules.filter(\.isAppOnly).compactMap(\.sourceAppBundleID))
         if let app = allApps.first(where: { !covered.contains($0.bundleID) }) {
             routingEngine.addRule(sourceAppBundleID: app.bundleID,
-                                  targetBrowserBundleID: routingEngine.defaultBrowserBundleID,
-                                  profileDirectoryName: routingEngine.defaultProfileDirectoryName)
+                                  targetBrowserBundleID: targetBrowser,
+                                  profileDirectoryName: targetProfile)
         } else {
             let id = routingEngine.addRule(sourceAppBundleID: nil,
-                                           targetBrowserBundleID: routingEngine.defaultBrowserBundleID,
-                                           profileDirectoryName: routingEngine.defaultProfileDirectoryName)
+                                           targetBrowserBundleID: targetBrowser,
+                                           profileDirectoryName: targetProfile)
             openSites(for: id)
         }
     }

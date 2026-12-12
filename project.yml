@@ -127,6 +127,7 @@ targets:
       - OpenElsewhere/Sources/SandboxMigration.swift
       - OpenElsewhere/Sources/FeedURLOverride.swift
       - OpenElsewhere/Sources/IncomingURL.swift
+      - OpenElsewhere/Sources/RoutingValidation.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
