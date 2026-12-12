@@ -9,6 +9,7 @@ import SwiftUI
 struct SiteChip: View {
     @Binding var sites: [String]
     @Binding var isPresented: Bool
+    var onClose: (() -> Void)? = nil
 
     @Environment(\.colorScheme) private var scheme
 
@@ -53,7 +54,7 @@ struct SiteChip: View {
         }
         .buttonStyle(.plain)
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-            SiteListPopover(sites: $sites)
+            SiteListPopover(sites: $sites, onClose: onClose)
         }
         .accessibilityLabel(sites.isEmpty ? "Sites: any site" : "Sites: \(sites.joined(separator: ", "))")
     }
@@ -64,6 +65,7 @@ struct SiteChip: View {
 /// stored as its bare host.
 struct SiteListPopover: View {
     @Binding var sites: [String]
+    var onClose: (() -> Void)? = nil
 
     @State private var draft = ""
     @State private var error: String?
@@ -141,7 +143,10 @@ struct SiteListPopover: View {
         // Typing a site and clicking away reads as "add it", so keep a valid
         // draft rather than dropping it with the popover. (Escape clears the
         // draft first — see `onExitCommand`.)
-        .onDisappear { if !draft.isEmpty { commitDraft(showingError: false) } }
+        .onDisappear {
+            if !draft.isEmpty { commitDraft(showingError: false) }
+            onClose?()
+        }
     }
 
     /// Adds every site in the draft — one, or a pasted list separated by

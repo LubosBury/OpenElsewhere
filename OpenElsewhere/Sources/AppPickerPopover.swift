@@ -2,73 +2,8 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The "from [app]" chip in a rule sentence. Looks identical to `OEChipMenu`,
-/// but opens a searchable popover instead of a long native `Menu`.
-struct AppChip: View {
-    let title: String
-    let selectedBundleID: String?
-    let apps: [AppInfo]
-    let takenBundleIDs: Set<String>
-    @Binding var isPresented: Bool
-    var onSelectAnyApp: () -> Void
-    var onSelectApp: (String) -> Void
-    var onChooseOtherApp: () -> Void
-
-    @State private var runningBundleIDs: Set<String> = []
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        let t = OETheme.resolve(scheme)
-
-        let isAnyApp = selectedBundleID == nil
-
-        Button {
-            if !isPresented {
-                runningBundleIDs = AppPickerPopover.currentRunningBundleIDs()
-            }
-            isPresented.toggle()
-        } label: {
-            HStack(spacing: 5) {
-                Text(title)
-                    .font(isAnyApp ? OEFont.sentence : OEFont.sentenceValue)
-                    .foregroundStyle(isAnyApp ? t.textSecondary : t.textPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(maxWidth: 130, alignment: .leading)
-                    .fixedSize(horizontal: true, vertical: false)
-                OEChipChevron(color: t.textTertiary)
-            }
-            .padding(.leading, OE.Pad.chipLeading)
-            .padding(.trailing, OE.Pad.chipTrailing)
-            .padding(.vertical, OE.Pad.chipY)
-            .frame(minHeight: OE.Size.chipHeight)
-            .oeSurface(t.surfaceControl, border: t.borderHairline, radius: OE.Radius.control)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .fixedSize()
-        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-            AppPickerPopover(
-                apps: apps,
-                runningBundleIDs: runningBundleIDs,
-                hasRuleBundleIDs: takenBundleIDs,
-                selectedBundleID: selectedBundleID,
-                showsSelectionCheckmark: true,
-                onSelectAnyApp: onSelectAnyApp,
-                onSelectApp: onSelectApp,
-                onChooseOtherApp: onChooseOtherApp
-            )
-        }
-        .accessibilityLabel("Source app: \(title)")
-    }
-
-    @MainActor
-    static func chooseAppBundle(completion: @escaping (AppInfo) -> Void) {
-        AppPickerPopover.chooseAppBundle(completion: completion)
-    }
-}
-
-/// Searchable popover for picking a rule's source app.
+/// Searchable popover for picking a source app (or "Any app") to add to the
+/// Rules tab.
 ///
 /// Layout from top to bottom:
 /// 1. Search field (focused on open; typing always goes here).
