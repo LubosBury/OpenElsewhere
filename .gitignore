@@ -36,6 +36,7 @@ Package.resolved
 # project is bootstrapped by xcodegen. If you'd rather regenerate on every
 # clone, remove the next line and run `xcodegen generate` after cloning.
 !OpenElsewhere.xcodeproj/
+!OpenElsewhere.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 
 # CocoaPods (not used but just in case)
 Pods/

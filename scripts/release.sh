@@ -107,6 +107,35 @@ if grep -q "REPLACE_WITH_PUBLIC_KEY" project.yml; then
   exit 1
 fi
 
+PACKAGE_RESOLVED="OpenElsewhere.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+echo "    checking Sparkle version in ${PACKAGE_RESOLVED} matches SPARKLE_VERSION (${SPARKLE_VERSION})"
+if [[ ! -f "${PACKAGE_RESOLVED}" ]]; then
+  echo "FAIL: ${PACKAGE_RESOLVED} is missing. Run 'xcodegen generate && xcodebuild -resolvePackageDependencies' and commit it." >&2
+  exit 1
+fi
+RESOLVED_SPARKLE_VERSION="$(python3 - "${PACKAGE_RESOLVED}" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], "r", encoding="utf-8") as fh:
+    data = json.load(fh)
+
+for pin in data.get("pins", []):
+    if pin.get("identity", "").lower() == "sparkle":
+        version = pin.get("state", {}).get("version", "")
+        if version:
+            print(version)
+            sys.exit(0)
+
+sys.exit("FAIL: Sparkle pin with version not found in Package.resolved.")
+PY
+)"
+if [[ "${RESOLVED_SPARKLE_VERSION}" != "${SPARKLE_VERSION}" ]]; then
+  echo "FAIL: ${PACKAGE_RESOLVED} pins Sparkle ${RESOLVED_SPARKLE_VERSION}, but SPARKLE_VERSION is ${SPARKLE_VERSION}." >&2
+  echo "  Update project.yml, Package.resolved, SPARKLE_VERSION, and SPARKLE_SHA256 together (see RELEASING.md)." >&2
+  exit 1
+fi
+
 BUILD_NUMBER="$(git rev-list --count HEAD)"
 
 echo "==> Building, signing, and notarizing ${VERSION} (build ${BUILD_NUMBER})"

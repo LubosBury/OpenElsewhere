@@ -17,7 +17,7 @@ configs:
 packages:
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
-    from: "2.10.1"
+    exactVersion: "2.10.1"
 
 # Declared here, not left as hand-made files in xcshareddata: `xcodegen
 # generate` rewrites the project and removes schemes it does not know about,
@@ -64,6 +64,7 @@ targets:
         SUPublicEDKey: "e+Gc4EVIMeCgISVkqb/YJzarClmAQ5VE5CuEuPHqGcM="
         SUEnableAutomaticChecks: true
         SUScheduledCheckInterval: 86400
+        SUVerifyUpdateBeforeExtraction: true
         CFBundleURLTypes:
           - CFBundleURLName: "Web URL"
             CFBundleURLSchemes:
