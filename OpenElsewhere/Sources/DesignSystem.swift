@@ -202,7 +202,7 @@ enum OE {
         static let ruleRowGap: CGFloat = 10
         /// Horizontal gap between clauses and elements inside a rule sentence.
         static let ruleClauseGap: CGFloat = 7
-        /// Padding inside inline sentence chips (`OEChipMenu`, `AppChip`, `SiteChip`).
+        /// Padding inside inline sentence chips (`OEChipMenu`, `SiteChip`).
         static let chipLeading: CGFloat = 10
         static let chipTrailing: CGFloat = 8
         static let chipY: CGFloat = 5
@@ -213,9 +213,9 @@ enum OE {
         static let contentMinHeight: CGFloat = 290
         static let menuWidth: CGFloat = 320
         static let onboardingWidth: CGFloat = 420
-        /// App icon and "Any app" tile size at the start of a rule row.
+        /// App icon and "Any app" tile size in a rule card header.
         static let ruleIcon: CGFloat = 20
-        /// Uniform height shared by `OEChipMenu`, `AppChip`, and `SiteChip`.
+        /// Uniform height shared by `OEChipMenu` and `SiteChip`.
         static let chipHeight: CGFloat = 26
         /// Browser icon size inside a destination chip.
         static let chipIcon: CGFloat = 14
@@ -578,7 +578,7 @@ struct OETextButtonStyle: ButtonStyle {
 
 // MARK: - Chip menu
 
-/// Subtle downward indicator shared by `OEChipMenu`, `AppChip`, and `SiteChip`
+/// Subtle downward indicator shared by `OEChipMenu` and `SiteChip`
 /// so every inline rule control uses the same quiet affordance.
 struct OEChipChevron: View {
     let color: Color
@@ -597,6 +597,7 @@ struct OEChipMenu<Content: View>: View {
     let title: String
     var icon: NSImage?
     var font: Font = OEFont.sentenceValue
+    var isMuted: Bool = false
     var maxTitleWidth: CGFloat = 190
     @ViewBuilder var content: () -> Content
 
@@ -614,8 +615,8 @@ struct OEChipMenu<Content: View>: View {
                         .frame(width: OE.Size.chipIcon, height: OE.Size.chipIcon)
                 }
                 Text(title)
-                    .font(font)
-                    .foregroundStyle(t.textPrimary)
+                    .font(isMuted ? OEFont.sentence : font)
+                    .foregroundStyle(isMuted ? t.textSecondary : t.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .frame(maxWidth: maxTitleWidth, alignment: .leading)

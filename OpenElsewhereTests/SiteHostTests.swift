@@ -24,6 +24,10 @@ final class SiteHostTests: XCTestCase {
         XCTAssertEqual(SiteHost.normalize("192.168.1.10:8080"), "192.168.1.10")
         // Cookie-domain style "all subdomains" notation.
         XCTAssertEqual(SiteHost.normalize(".google.com"), "google.com")
+        // Trailing glob wildcards.
+        XCTAssertEqual(SiteHost.normalize("jira.com*"), "jira.com")
+        XCTAssertEqual(SiteHost.normalize("*.jira.com*"), "jira.com")
+        XCTAssertEqual(SiteHost.normalize("https://jira.com/*"), "jira.com")
     }
 
     /// Inputs that look host-like but could never match a link — storing them
@@ -39,7 +43,7 @@ final class SiteHostTests: XCTestCase {
     }
 
     func test_normalize_rejects() {
-        for input in ["", "   ", "https://", "localhost", "drive google.com", "*."] {
+        for input in ["", "   ", "https://", "localhost", "drive google.com", "*.", "*"] {
             XCTAssertNil(SiteHost.normalize(input), "input: \(input)")
         }
     }

@@ -2,112 +2,8 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The "from [app]" chip in a rule sentence. Looks identical to `OEChipMenu`,
-/// but opens a searchable popover instead of a long native `Menu`.
-struct AppChip: View {
-    let title: String
-    let selectedBundleID: String?
-    let apps: [AppInfo]
-    let takenBundleIDs: Set<String>
-    @Binding var isPresented: Bool
-    var onSelectAnyApp: () -> Void
-    var onSelectApp: (String) -> Void
-    var onChooseOtherApp: () -> Void
-
-    @State private var runningBundleIDs: Set<String> = []
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        let t = OETheme.resolve(scheme)
-
-        let isAnyApp = selectedBundleID == nil
-
-        Button {
-            if !isPresented {
-                runningBundleIDs = Self.currentRunningBundleIDs()
-            }
-            isPresented.toggle()
-        } label: {
-            HStack(spacing: 5) {
-                Text(title)
-                    .font(isAnyApp ? OEFont.sentence : OEFont.sentenceValue)
-                    .foregroundStyle(isAnyApp ? t.textSecondary : t.textPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(maxWidth: 130, alignment: .leading)
-                    .fixedSize(horizontal: true, vertical: false)
-                OEChipChevron(color: t.textTertiary)
-            }
-            .padding(.leading, OE.Pad.chipLeading)
-            .padding(.trailing, OE.Pad.chipTrailing)
-            .padding(.vertical, OE.Pad.chipY)
-            .frame(minHeight: OE.Size.chipHeight)
-            .oeSurface(t.surfaceControl, border: t.borderHairline, radius: OE.Radius.control)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .fixedSize()
-        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-            AppPickerPopover(
-                apps: apps,
-                runningBundleIDs: runningBundleIDs,
-                takenBundleIDs: takenBundleIDs,
-                selectedBundleID: selectedBundleID,
-                onSelectAnyApp: onSelectAnyApp,
-                onSelectApp: onSelectApp,
-                onChooseOtherApp: onChooseOtherApp
-            )
-        }
-        .accessibilityLabel("Source app: \(title)")
-    }
-
-    private static func currentRunningBundleIDs() -> Set<String> {
-        Set(
-            NSWorkspace.shared.runningApplications
-                .filter { $0.activationPolicy == .regular }
-                .compactMap(\.bundleIdentifier)
-        )
-    }
-
-    /// Presents an `NSOpenPanel` limited to `.app` bundles starting in
-    /// `/Applications`, returning the chosen app's info when it carries a valid
-    /// bundle identifier.
-    @MainActor
-    static func chooseAppBundle(completion: @escaping (AppInfo) -> Void) {
-        let panel = NSOpenPanel()
-        panel.title = "Choose an application"
-        panel.prompt = "Choose"
-        panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
-        panel.allowedContentTypes = [.applicationBundle]
-        panel.allowsMultipleSelection = false
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.treatsFilePackagesAsDirectories = false
-
-        let handleResponse: (NSApplication.ModalResponse) -> Void = { response in
-            guard response == .OK,
-                  let url = panel.url,
-                  let bundle = Bundle(url: url),
-                  let bundleID = bundle.bundleIdentifier
-            else { return }
-
-            let info = AppInfo(
-                bundleID: bundleID,
-                name: AppInfo.displayName(at: url),
-                icon: NSWorkspace.shared.icon(forFile: url.path)
-            )
-            completion(info)
-        }
-
-        if let window = NSApp.keyWindow {
-            panel.beginSheetModal(for: window, completionHandler: handleResponse)
-        } else {
-            panel.begin(completionHandler: handleResponse)
-        }
-    }
-}
-
-/// Searchable popover for picking a rule's source app.
+/// Searchable popover for picking a source app (or "Any app") to add to the
+/// Rules tab.
 ///
 /// Layout from top to bottom:
 /// 1. Search field (focused on open; typing always goes here).
@@ -115,13 +11,14 @@ struct AppChip: View {
 ///    browsing, or a single flat ranked list while searching.
 /// 3. Pinned "Choose another app…" footer row.
 ///
-/// Keyboard: ↑/↓ move the highlight (skipping disabled rows), Return confirms
-/// the highlighted row, and Esc closes the popover.
+/// Keyboard: ↑/↓ move the highlight across every row, Return confirms the
+/// highlighted row, and Esc closes the popover.
 struct AppPickerPopover: View {
     let apps: [AppInfo]
     let runningBundleIDs: Set<String>
-    let takenBundleIDs: Set<String>
+    let hasRuleBundleIDs: Set<String>
     let selectedBundleID: String?
+    let showsSelectionCheckmark: Bool
     var onSelectAnyApp: () -> Void
     var onSelectApp: (String) -> Void
     var onChooseOtherApp: () -> Void
@@ -135,8 +32,9 @@ struct AppPickerPopover: View {
     init(
         apps: [AppInfo],
         runningBundleIDs: Set<String>,
-        takenBundleIDs: Set<String>,
-        selectedBundleID: String?,
+        hasRuleBundleIDs: Set<String>,
+        selectedBundleID: String? = nil,
+        showsSelectionCheckmark: Bool = false,
         initialQuery: String = "",
         onSelectAnyApp: @escaping () -> Void,
         onSelectApp: @escaping (String) -> Void,
@@ -144,8 +42,9 @@ struct AppPickerPopover: View {
     ) {
         self.apps = apps
         self.runningBundleIDs = runningBundleIDs
-        self.takenBundleIDs = takenBundleIDs
+        self.hasRuleBundleIDs = hasRuleBundleIDs
         self.selectedBundleID = selectedBundleID
+        self.showsSelectionCheckmark = showsSelectionCheckmark
         self.onSelectAnyApp = onSelectAnyApp
         self.onSelectApp = onSelectApp
         self.onChooseOtherApp = onChooseOtherApp
@@ -154,7 +53,7 @@ struct AppPickerPopover: View {
             apps: apps,
             running: runningBundleIDs,
             query: initialQuery,
-            taken: takenBundleIDs
+            hasRule: hasRuleBundleIDs
         )
         let searching = !initialQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         _query = State(initialValue: initialQuery)
@@ -178,7 +77,7 @@ struct AppPickerPopover: View {
             apps: apps,
             running: runningBundleIDs,
             query: query,
-            taken: takenBundleIDs
+            hasRule: hasRuleBundleIDs
         )
     }
 
@@ -329,7 +228,7 @@ struct AppPickerPopover: View {
 
     private var anyAppRow: some View {
         let isHighlighted = highlighted == .anyApp
-        let isSelected = selectedBundleID == nil
+        let isSelected = showsSelectionCheckmark && selectedBundleID == nil
         return Button {
             select(.anyApp)
         } label: {
@@ -360,58 +259,48 @@ struct AppPickerPopover: View {
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : [.isButton])
     }
 
-    @ViewBuilder
     private func appRowView(_ row: AppPickerRow) -> some View {
         let entry = AppPickerEntry.app(row.app.bundleID)
-        let isHighlighted = !row.isDisabled && highlighted == entry
-        let isSelected = !row.isDisabled && selectedBundleID == row.app.bundleID
+        let isHighlighted = highlighted == entry
+        let isSelected = showsSelectionCheckmark && selectedBundleID == row.app.bundleID
 
-        let content = HStack(spacing: 9) {
-            appIconView(row.app.icon)
-                .opacity(row.isDisabled ? 0.55 : 1)
+        return Button {
+            select(entry)
+        } label: {
+            HStack(spacing: 9) {
+                appIconView(row.app.icon)
 
-            Text(row.app.name)
-                .font(OEFont.menuRow)
-                .foregroundStyle(row.isDisabled ? t.textSecondary : t.textPrimary)
-                .lineLimit(1)
-                .truncationMode(.tail)
+                Text(row.app.name)
+                    .font(OEFont.menuRow)
+                    .foregroundStyle(t.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
 
-            Spacer(minLength: 6)
+                Spacer(minLength: 6)
 
-            if row.isDisabled {
-                Text("has a rule")
-                    .font(OEFont.hint)
-                    .foregroundStyle(t.textTertiary)
-                    .fixedSize()
-            } else if isSelected {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(t.accent)
+                if row.hasRule {
+                    Text("has rules")
+                        .font(OEFont.hint)
+                        .foregroundStyle(t.textTertiary)
+                        .fixedSize()
+                } else if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(t.accent)
+                }
             }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(rowBackground(isHighlighted: isHighlighted))
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .background(rowBackground(isHighlighted: isHighlighted))
-        .contentShape(Rectangle())
-
-        if row.isDisabled {
-            content
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(row.app.name), has a rule, unavailable")
-        } else {
-            Button {
-                select(entry)
-            } label: {
-                content
-            }
-            .buttonStyle(.plain)
-            .onHover { hovering in
-                if hovering { highlighted = entry }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(row.app.name)
-            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : [.isButton])
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            if hovering { highlighted = entry }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.hasRule ? "\(row.app.name), has rules" : row.app.name)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : [.isButton])
     }
 
     @ViewBuilder
@@ -511,6 +400,51 @@ struct AppPickerPopover: View {
             DispatchQueue.main.async {
                 onChooseOtherApp()
             }
+        }
+    }
+
+    static func currentRunningBundleIDs() -> Set<String> {
+        Set(
+            NSWorkspace.shared.runningApplications
+                .filter { $0.activationPolicy == .regular }
+                .compactMap(\.bundleIdentifier)
+        )
+    }
+
+    /// Presents an `NSOpenPanel` limited to `.app` bundles starting in
+    /// `/Applications`, returning the chosen app's info when it carries a valid
+    /// bundle identifier.
+    @MainActor
+    static func chooseAppBundle(completion: @escaping (AppInfo) -> Void) {
+        let panel = NSOpenPanel()
+        panel.title = "Choose an application"
+        panel.prompt = "Choose"
+        panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.allowsMultipleSelection = false
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.treatsFilePackagesAsDirectories = false
+
+        let handleResponse: (NSApplication.ModalResponse) -> Void = { response in
+            guard response == .OK,
+                  let url = panel.url,
+                  let bundle = Bundle(url: url),
+                  let bundleID = bundle.bundleIdentifier
+            else { return }
+
+            let info = AppInfo(
+                bundleID: bundleID,
+                name: AppInfo.displayName(at: url),
+                icon: NSWorkspace.shared.icon(forFile: url.path)
+            )
+            completion(info)
+        }
+
+        if let window = NSApp.keyWindow {
+            panel.beginSheetModal(for: window, completionHandler: handleResponse)
+        } else {
+            panel.begin(completionHandler: handleResponse)
         }
     }
 }

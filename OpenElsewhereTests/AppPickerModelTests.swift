@@ -20,7 +20,7 @@ final class AppPickerModelTests: XCTestCase {
         ]
         let running: Set<String> = ["com.tinyspeck.slackmacgap", "com.figma.Desktop", "com.missing.app"]
 
-        let rows = AppPickerModel.rows(apps: apps, running: running, query: "", taken: [])
+        let rows = AppPickerModel.rows(apps: apps, running: running, query: "", hasRule: [])
 
         XCTAssertEqual(rows.map(\.app.name), ["Figma", "Slack", "Mail", "Notes", "Zoom"])
         XCTAssertEqual(rows.map(\.section), [.running, .running, .all, .all, .all])
@@ -36,7 +36,7 @@ final class AppPickerModelTests: XCTestCase {
             apps: apps,
             running: ["com.tinyspeck.slackmacgap"],
             query: "   \t ",
-            taken: []
+            hasRule: []
         )
 
         XCTAssertEqual(rows.map(\.app.name), ["Slack", "Mail"])
@@ -57,7 +57,7 @@ final class AppPickerModelTests: XCTestCase {
             apps: apps,
             running: ["com.tinyspeck.slackmacgap"],
             query: "",
-            taken: []
+            hasRule: []
         )
 
         XCTAssertEqual(rows.map(\.app.bundleID), ["com.tinyspeck.slackmacgap", "com.apple.mail"])
@@ -74,11 +74,11 @@ final class AppPickerModelTests: XCTestCase {
             app("com.example.uber", "Über"),
         ]
 
-        let casRows = AppPickerModel.rows(apps: apps, running: [], query: "cas", taken: [])
+        let casRows = AppPickerModel.rows(apps: apps, running: [], query: "cas", hasRule: [])
         XCTAssertEqual(casRows.map(\.app.name), ["Čas"])
         XCTAssertEqual(casRows.map(\.section), [nil])
 
-        let uberRows = AppPickerModel.rows(apps: apps, running: [], query: "UBER", taken: [])
+        let uberRows = AppPickerModel.rows(apps: apps, running: [], query: "UBER", hasRule: [])
         XCTAssertEqual(uberRows.map(\.app.name), ["Über"])
     }
 
@@ -88,7 +88,7 @@ final class AppPickerModelTests: XCTestCase {
             app("com.apple.mail", "Mail"),
         ]
 
-        let rows = AppPickerModel.rows(apps: apps, running: [], query: "tinyspeck", taken: [])
+        let rows = AppPickerModel.rows(apps: apps, running: [], query: "tinyspeck", hasRule: [])
 
         XCTAssertEqual(rows.map(\.app.bundleID), ["com.tinyspeck.slackmacgap"])
         XCTAssertEqual(rows.map(\.section), [nil])
@@ -103,7 +103,7 @@ final class AppPickerModelTests: XCTestCase {
             app("com.sla.tool", "Alpha Tool"),
         ]
 
-        let rows = AppPickerModel.rows(apps: apps, running: [], query: "sla", taken: [])
+        let rows = AppPickerModel.rows(apps: apps, running: [], query: "sla", hasRule: [])
 
         XCTAssertEqual(rows.first?.app.name, "Slack")
         XCTAssertEqual(rows.map(\.app.name), ["Slack", "iTranslate", "Translate", "Alpha Tool"])
@@ -116,69 +116,64 @@ final class AppPickerModelTests: XCTestCase {
             app("com.apple.mail", "Mail"),
         ]
 
-        let rows = AppPickerModel.rows(apps: apps, running: [], query: "xyz", taken: [])
+        let rows = AppPickerModel.rows(apps: apps, running: [], query: "xyz", hasRule: [])
         XCTAssertTrue(rows.isEmpty)
     }
 
-    // MARK: - Disabled flags
+    // MARK: - hasRule hint & keyboard navigation
 
-    func test_rows_marksTakenAppsDisabled_inBothBrowseAndSearch() {
-        let apps = [
-            app("com.tinyspeck.slackmacgap", "Slack"),
-            app("com.apple.mail", "Mail"),
-        ]
-        let taken: Set<String> = ["com.tinyspeck.slackmacgap"]
-
-        let browseRows = AppPickerModel.rows(
-            apps: apps,
-            running: ["com.tinyspeck.slackmacgap"],
-            query: "",
-            taken: taken
-        )
-        XCTAssertEqual(browseRows.map(\.isDisabled), [true, false])
-
-        let searchRows = AppPickerModel.rows(
-            apps: apps,
-            running: ["com.tinyspeck.slackmacgap"],
-            query: "sla",
-            taken: taken
-        )
-        XCTAssertEqual(searchRows.map(\.isDisabled), [true])
-    }
-
-    // MARK: - Keyboard navigation helpers
-
-    func test_keyboardNavigation_skipsDisabledRowsAndHighlightsFirstMatchOnSearch() {
+    func test_rows_marksExistingAppsWithHasRule_andKeepsThemNavigable() {
         let apps = [
             app("com.tinyspeck.slackmacgap", "Slack"),
             app("com.apple.mail", "Mail"),
             app("com.apple.Notes", "Notes"),
         ]
+        let existing: Set<String> = ["com.tinyspeck.slackmacgap", "com.apple.mail"]
+
         let browseRows = AppPickerModel.rows(
             apps: apps,
-            running: [],
+            running: ["com.tinyspeck.slackmacgap"],
             query: "",
-            taken: ["com.apple.mail"]
+            hasRule: existing
         )
+        XCTAssertEqual(browseRows.map(\.app.bundleID), [
+            "com.tinyspeck.slackmacgap",
+            "com.apple.mail",
+            "com.apple.Notes",
+        ])
+        XCTAssertEqual(browseRows.map(\.hasRule), [true, true, false])
 
+        // Every row remains in navigableEntries so picking an existing app
+        // scrolls to and highlights its card.
         let entries = AppPickerModel.navigableEntries(rows: browseRows, isSearching: false)
         XCTAssertEqual(entries, [
             .anyApp,
-            .app("com.apple.Notes"),
             .app("com.tinyspeck.slackmacgap"),
+            .app("com.apple.mail"),
+            .app("com.apple.Notes"),
             .chooseOther,
         ])
 
         let down1 = AppPickerModel.movedHighlight(from: .anyApp, step: 1, in: entries)
-        XCTAssertEqual(down1, .app("com.apple.Notes"))
+        XCTAssertEqual(down1, .app("com.tinyspeck.slackmacgap"))
 
         let down2 = AppPickerModel.movedHighlight(from: down1, step: 1, in: entries)
-        XCTAssertEqual(down2, .app("com.tinyspeck.slackmacgap"))
+        XCTAssertEqual(down2, .app("com.apple.mail"))
 
         let up1 = AppPickerModel.movedHighlight(from: down2, step: -1, in: entries)
-        XCTAssertEqual(up1, .app("com.apple.Notes"))
+        XCTAssertEqual(up1, .app("com.tinyspeck.slackmacgap"))
 
-        let searchRows = AppPickerModel.rows(apps: apps, running: [], query: "sla", taken: [])
+        let searchRows = AppPickerModel.rows(
+            apps: apps,
+            running: ["com.tinyspeck.slackmacgap"],
+            query: "sla",
+            hasRule: existing
+        )
+        XCTAssertEqual(searchRows.map(\.hasRule), [true])
+        XCTAssertEqual(
+            AppPickerModel.navigableEntries(rows: searchRows, isSearching: true),
+            [.app("com.tinyspeck.slackmacgap"), .chooseOther]
+        )
         let initial = AppPickerModel.initialHighlight(
             rows: searchRows,
             isSearching: true,

@@ -123,6 +123,7 @@ targets:
       - OpenElsewhere/Sources/Models.swift
       - OpenElsewhere/Sources/RuleStore.swift
       - OpenElsewhere/Sources/RuleResolver.swift
+      - OpenElsewhere/Sources/RuleGroups.swift
       - OpenElsewhere/Sources/FirefoxProfileParser.swift
       - OpenElsewhere/Sources/SafariProfileParser.swift
       - OpenElsewhere/Sources/SandboxMigration.swift

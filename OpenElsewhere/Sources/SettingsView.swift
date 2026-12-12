@@ -13,7 +13,7 @@ struct SettingsView: View {
     @EnvironmentObject var updater: Updater
     @ObservedObject private var route = SettingsRoute.shared
 
-    @SceneStorage("settingsTab") private var selectedTab: SettingsTab = .rules
+    @SceneStorage("settingsTab") private var selectedTab: SettingsTab = .general
 
     @State private var browsers: [AppInfo] = []
     @State private var allApps: [AppInfo] = []
@@ -25,10 +25,21 @@ struct SettingsView: View {
     @State private var accessibilityTrusted = SafariAccessibility.isTrusted
     @State private var launchAtLogin = false
     /// The rule whose site popover is open, if any. Lifted here so adding a
-    /// rule or picking "Any app" can open it for the user.
+    /// site rule or picking "Any app" can open it for the user.
     @State private var editingSitesRuleID: UUID?
-    /// The rule whose app picker popover is open, if any.
-    @State private var editingAppRuleID: UUID?
+    /// Newly added site rules whose initial site popover is still open. They
+    /// stay in `siteRules` before the first site is entered and are removed if
+    /// the popover closes empty.
+    @State private var draftSiteRuleIDs: Set<UUID> = []
+    /// Whether the top-right `+ Add app` picker popover is open.
+    @State private var showingAppPicker = false
+    /// Running regular apps captured when the `+ Add app` picker opens.
+    @State private var runningBundleIDs: Set<String> = []
+    /// Group card briefly highlighted with an accent border when re-picked.
+    @State private var highlightedGroupID: String?
+    @State private var highlightTask: Task<Void, Never>?
+    /// One-shot scroll target for `ScrollViewReader` when picking an existing app.
+    @State private var scrollToGroupID: String?
 
     /// Set by `BrowserLauncher` when macOS returns `errAEEventNotPermitted`
     /// from an AppleScript event, so the prompt appears without a reopen.
@@ -84,25 +95,34 @@ struct SettingsView: View {
 
                 OEHairline(theme: t)
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        if let task = setupQueue.first {
-                            setupStrip(task)
-                                .id(task.id)
-                                .transition(.opacity.combined(with: .move(edge: .top)))
-                        }
+                ScrollViewReader { scrollProxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            if let task = setupQueue.first {
+                                setupStrip(task)
+                                    .id(task.id)
+                                    .transition(.opacity.combined(with: .move(edge: .top)))
+                            }
 
-                        switch selectedTab {
-                        case .general: generalTab
-                        case .rules: rulesTab
-                        case .about: aboutTab
+                            switch selectedTab {
+                            case .general: generalTab
+                            case .rules: rulesTab
+                            case .about: aboutTab
+                            }
                         }
+                        .padding(OE.Pad.window)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(minHeight: OE.Size.contentMinHeight, alignment: .top)
                     }
-                    .padding(OE.Pad.window)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(minHeight: OE.Size.contentMinHeight, alignment: .top)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .onChange(of: scrollToGroupID) { _, groupID in
+                        guard let groupID else { return }
+                        withAnimation(OE.spring) {
+                            scrollProxy.scrollTo(groupID, anchor: .center)
+                        }
+                        scrollToGroupID = nil
+                    }
                 }
-                .scrollBounceBehavior(.basedOnSize)
             }
         }
         .tint(t.accent)
@@ -112,6 +132,7 @@ struct SettingsView: View {
             loadData()
             consumePendingRoute()
         }
+        .onChange(of: route.requestedTab) { _, _ in consumePendingRoute() }
         .onChange(of: route.wantsNewRule) { _, _ in consumePendingRoute() }
         // The user leaves the app to change the default browser or grant
         // permissions, so returning to the window is exactly when every
@@ -229,7 +250,7 @@ struct SettingsView: View {
             SystemSettings.openAccessibility()
         case .firstRule:
             selectedTab = .rules
-            withAnimation(OE.spring) { addEmptyRule() }
+            openAppPicker()
         }
     }
 
@@ -290,15 +311,64 @@ struct SettingsView: View {
 
     // MARK: - Rules tab
 
+    /// Rules kept in `siteRules` even while their site list is empty: newly
+    /// created drafts (before the popover opens) and whichever site rule
+    /// currently has its site popover open.
+    private var pinnedSiteRuleIDs: Set<UUID> {
+        var ids = draftSiteRuleIDs
+        if let editingSitesRuleID {
+            ids.insert(editingSitesRuleID)
+        }
+        return ids
+    }
+
+    private var ruleGroups: [RuleGroup] {
+        RuleGroups.build(routingEngine.rules, draftSiteRuleIDs: pinnedSiteRuleIDs)
+    }
+
+    private var existingAppGroupBundleIDs: Set<String> {
+        Set(routingEngine.rules.compactMap(\.sourceAppBundleID))
+    }
+
+    private var defaultTargetDestination: (browserBundleID: String, profileDirectoryName: String?) {
+        let defaultIsValid = RoutingValidation.isValidTargetBrowser(bundleID: routingEngine.defaultBrowserBundleID)
+        let targetBrowser = defaultIsValid ? routingEngine.defaultBrowserBundleID : RoutingValidation.fallbackBrowserBundleID
+        let targetProfile = defaultIsValid ? routingEngine.defaultProfileDirectoryName : nil
+        return (targetBrowser, targetProfile)
+    }
+
     private var rulesTab: some View {
-        VStack(alignment: .leading, spacing: OE.Pad.ruleRowGap) {
+        let groups = ruleGroups
+
+        return VStack(alignment: .leading, spacing: OE.Pad.ruleRowGap) {
             HStack(spacing: 12) {
                 OEEyebrow(text: "Routing rules", theme: t)
                 Spacer()
-                Button("+ Add rule") {
-                    withAnimation(OE.spring) { addEmptyRule() }
+                Button("+ Add app") {
+                    if !showingAppPicker {
+                        runningBundleIDs = AppPickerPopover.currentRunningBundleIDs()
+                    }
+                    showingAppPicker.toggle()
                 }
                 .buttonStyle(OESoftButtonStyle())
+                .popover(isPresented: $showingAppPicker, arrowEdge: .bottom) {
+                    AppPickerPopover(
+                        apps: allApps,
+                        runningBundleIDs: runningBundleIDs,
+                        hasRuleBundleIDs: existingAppGroupBundleIDs,
+                        onSelectAnyApp: { handlePickedAnyApp() },
+                        onSelectApp: { bundleID in handlePickedApp(bundleID: bundleID) },
+                        onChooseOtherApp: {
+                            AppPickerPopover.chooseAppBundle { chosen in
+                                if !allApps.contains(where: { $0.bundleID == chosen.bundleID }) {
+                                    allApps.append(chosen)
+                                    allApps.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+                                }
+                                handlePickedApp(bundleID: chosen.bundleID)
+                            }
+                        }
+                    )
+                }
             }
 
             if routingEngine.showsUnreadableSiteRulesNotice {
@@ -309,19 +379,18 @@ struct SettingsView: View {
                 invalidDefaultBrowserNotice(defaultWarning)
             }
 
-            if routingEngine.rules.isEmpty {
+            if groups.isEmpty {
                 emptyState
             } else {
-                // Rules stay in the order they were made — re-sorting by
-                // precedence would make a row jump away mid-edit — so the
-                // order they are checked in is stated instead.
-                Text("Checked most specific first: app + site, then site, then app.")
+                Text("Site rules win over an app's other links. Any-app site rules apply when the app has none for that site.")
                     .font(OEFont.rowSubtitle)
                     .foregroundStyle(t.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 4)
 
-                ForEach($routingEngine.rules) { $rule in
-                    ruleRow($rule)
+                ForEach(groups) { group in
+                    ruleGroupCard(group)
+                        .id(group.id)
                         .transition(.asymmetric(
                             insertion: .scale(scale: 0.95).combined(with: .opacity),
                             removal: .scale(scale: 0.9).combined(with: .opacity)
@@ -331,72 +400,111 @@ struct SettingsView: View {
         }
     }
 
-    /// A rule reads as a sentence — "Links from [app] to [sites] open in
-    /// [destination]" — where either the app or the sites may be left open
-    /// ("Any app", "any site"). The destination menu folds browser and
-    /// profile into one choice.
-    private func ruleRow(_ rule: Binding<RoutingRule>) -> some View {
-        let current = rule.wrappedValue
-        let warning = ruleWarning(current)
+    private func ruleGroupCard(_ group: RuleGroup) -> some View {
+        let title = group.sourceAppBundleID.map(appDisplayName(for:)) ?? "Any app"
+        let hasDefaultRow = group.sourceAppBundleID != nil
 
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 6) {
-                // The sentence wraps as whole clauses — "open in [destination]"
-                // drops to a second line when it doesn't fit — instead of
-                // squeezing its words into vertical stacks at narrow widths.
-                OEFlowLayout(spacing: OE.Pad.ruleClauseGap, lineSpacing: 8) {
-                    HStack(spacing: OE.Pad.ruleClauseGap) {
-                        ruleIcon(current)
-                        sentenceText("Links from")
-                        appPicker(rule)
+        return RuleGroupCardShell(
+            title: title,
+            isHighlighted: highlightedGroupID == group.id,
+            icon: { groupIcon(for: group.sourceAppBundleID) },
+            onDeleteGroup: { deleteGroup(group) }
+        ) {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(group.siteRules.enumerated()), id: \.element.id) { index, rule in
+                    let isLastBranch = !hasDefaultRow
+                        && group.duplicateDefaults.isEmpty
+                        && index == group.siteRules.count - 1
+                    branchRow(isLast: isLastBranch) {
+                        siteRuleRow(rule)
                     }
+                }
+
+                if hasDefaultRow {
+                    branchRow(isLast: group.duplicateDefaults.isEmpty) {
+                        defaultRuleRow(for: group)
+                    }
+
+                    ForEach(Array(group.duplicateDefaults.enumerated()), id: \.element.id) { index, dup in
+                        let isLastBranch = index == group.duplicateDefaults.count - 1
+                        branchRow(isLast: isLastBranch) {
+                            duplicateDefaultRow(dup)
+                        }
+                    }
+                }
+            }
+
+            Button("+ Add sites") {
+                addSiteRule(for: group)
+            }
+            .buttonStyle(OETextButtonStyle(font: OEFont.link,
+                                           color: t.textSecondary,
+                                           hoverColor: t.accent,
+                                           horizontalPadding: 0,
+                                           verticalPadding: 2))
+            .padding(.leading, OEBranchShape.gutterWidth)
+            .padding(.top, 8)
+        }
+    }
+
+    private func branchRow<Content: View>(isLast: Bool, @ViewBuilder content: () -> Content) -> some View {
+        content()
+            .padding(.leading, OEBranchShape.gutterWidth)
+            .padding(.bottom, isLast ? 0 : 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(alignment: .leading) {
+                OEBranchShape(isLast: isLast)
+                    .stroke(t.borderHairline, lineWidth: 1)
+                    .frame(width: OEBranchShape.gutterWidth)
+                    .accessibilityHidden(true)
+            }
+    }
+
+    private func siteRuleRow(_ rule: RoutingRule) -> some View {
+        let warning = (draftSiteRuleIDs.contains(rule.id)
+                       || (editingSitesRuleID == rule.id && rule.siteHosts.isEmpty))
+            ? nil
+            : ruleWarning(rule)
+
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top, spacing: 6) {
+                OEFlowLayout(spacing: OE.Pad.ruleClauseGap, lineSpacing: 8) {
                     HStack(spacing: OE.Pad.ruleClauseGap) {
                         sentenceText("to")
                         // Keyed by id, not position: the popover can commit a typed
                         // site as it closes, possibly after this rule was deleted.
-                        SiteChip(sites: Binding(
-                                    get: { routingEngine.rules.siteHosts(ofRule: current.id) },
-                                    set: { routingEngine.rules.setSiteHosts($0, ofRule: current.id) }
-                                 ),
-                                 isPresented: Binding(
-                                    get: { editingSitesRuleID == current.id },
-                                    // Only close if this row still owns the popover: a
-                                    // late close from the previous row mustn't
-                                    // cancel the one that just opened.
-                                    set: { isOpen in
-                                        if isOpen {
-                                            editingSitesRuleID = current.id
-                                        } else if editingSitesRuleID == current.id {
-                                            editingSitesRuleID = nil
-                                        }
+                        SiteChip(
+                            sites: Binding(
+                                get: { routingEngine.rules.siteHosts(ofRule: rule.id) },
+                                set: { routingEngine.rules.setSiteHosts($0, ofRule: rule.id) }
+                            ),
+                            isPresented: Binding(
+                                get: { editingSitesRuleID == rule.id },
+                                // Only close if this row still owns the popover: a
+                                // late close from the previous row mustn't
+                                // cancel the one that just opened.
+                                set: { isOpen in
+                                    if isOpen {
+                                        editingSitesRuleID = rule.id
+                                    } else if editingSitesRuleID == rule.id {
+                                        editingSitesRuleID = nil
                                     }
-                                 ))
+                                }
+                            ),
+                            onClose: { finishSiteEditing(ruleID: rule.id) }
+                        )
                     }
                     HStack(spacing: OE.Pad.ruleClauseGap) {
                         sentenceText("open in")
-                        destinationMenu(browserBundleID: current.targetBrowserBundleID,
-                                        profileDirectoryName: current.profileDirectoryName) { destination in
-                            rule.wrappedValue.targetBrowserBundleID = destination.browserBundleID
-                            rule.wrappedValue.profileDirectoryName = destination.profileDirectoryName
+                        destinationMenu(browserBundleID: rule.targetBrowserBundleID,
+                                        profileDirectoryName: rule.profileDirectoryName) { destination in
+                            updateRuleDestination(id: rule.id, destination: destination)
                         }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                Button {
-                    withAnimation(OE.springTight) {
-                        routingEngine.removeRule(id: current.id)
-                    }
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 10, weight: .regular))
-                        .frame(width: 24, height: OE.Size.chipHeight)
-                }
-                .buttonStyle(OETextButtonStyle(color: t.textTertiary,
-                                               hoverColor: t.danger,
-                                               horizontalPadding: 0,
-                                               verticalPadding: 0))
-                .accessibilityLabel("Delete rule")
+                rowDeleteButton(ruleID: rule.id)
             }
 
             if let warning {
@@ -406,11 +514,77 @@ struct SettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.horizontal, OE.Pad.ruleRowX)
-        .padding(.vertical, OE.Pad.ruleRowY)
-        .oeSurface(warning == nil ? t.surfaceInset : t.warnSoft,
-                   border: warning == nil ? t.borderInset : t.warnLine,
-                   radius: OE.Radius.row)
+    }
+
+    private func defaultRuleRow(for group: RuleGroup) -> some View {
+        let warning = group.defaultRule.flatMap(ruleWarning)
+
+        return VStack(alignment: .leading, spacing: 4) {
+            OEFlowLayout(spacing: OE.Pad.ruleClauseGap, lineSpacing: 8) {
+                sentenceText("all other links")
+                    .frame(minHeight: OE.Size.chipHeight)
+                HStack(spacing: OE.Pad.ruleClauseGap) {
+                    sentenceText("open in")
+                    defaultDestinationMenu(for: group)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if let warning {
+                Text(warning)
+                    .font(OEFont.hint)
+                    .foregroundStyle(t.warn)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func duplicateDefaultRow(_ rule: RoutingRule) -> some View {
+        let warning = ruleWarning(rule)
+
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top, spacing: 6) {
+                OEFlowLayout(spacing: OE.Pad.ruleClauseGap, lineSpacing: 8) {
+                    sentenceText("all other links")
+                        .frame(minHeight: OE.Size.chipHeight)
+                    HStack(spacing: OE.Pad.ruleClauseGap) {
+                        sentenceText("open in")
+                        destinationMenu(browserBundleID: rule.targetBrowserBundleID,
+                                        profileDirectoryName: rule.profileDirectoryName) { destination in
+                            updateRuleDestination(id: rule.id, destination: destination)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                rowDeleteButton(ruleID: rule.id)
+            }
+
+            if let warning {
+                Text(warning)
+                    .font(OEFont.hint)
+                    .foregroundStyle(t.warn)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func rowDeleteButton(ruleID: UUID) -> some View {
+        Button {
+            withAnimation(OE.springTight) {
+                draftSiteRuleIDs.remove(ruleID)
+                routingEngine.removeRule(id: ruleID)
+            }
+        } label: {
+            Image(systemName: "xmark")
+                .font(.system(size: 10, weight: .regular))
+                .frame(width: 24, height: OE.Size.chipHeight)
+        }
+        .buttonStyle(OETextButtonStyle(color: t.textTertiary,
+                                       hoverColor: t.danger,
+                                       horizontalPadding: 0,
+                                       verticalPadding: 0))
+        .accessibilityLabel("Delete rule")
     }
 
     private func sentenceText(_ text: String) -> some View {
@@ -420,65 +594,25 @@ struct SettingsView: View {
             .fixedSize()
     }
 
-    private func appPicker(_ rule: Binding<RoutingRule>) -> some View {
-        let current = rule.wrappedValue
-        let title = current.sourceAppBundleID.map(appDisplayName(for:)) ?? "Any app"
-        return AppChip(
-            title: title,
-            selectedBundleID: current.sourceAppBundleID,
-            apps: allApps,
-            takenBundleIDs: takenAppBundleIDs(for: current),
-            isPresented: Binding(
-                get: { editingAppRuleID == current.id },
-                set: { isOpen in
-                    if isOpen {
-                        editingAppRuleID = current.id
-                    } else if editingAppRuleID == current.id {
-                        editingAppRuleID = nil
-                    }
-                }
-            ),
-            onSelectAnyApp: {
-                if let index = routingEngine.rules.firstIndex(where: { $0.id == current.id }) {
-                    routingEngine.rules[index].sourceAppBundleID = nil
-                    if routingEngine.rules[index].siteHosts.isEmpty {
-                        openSites(for: current.id)
-                    }
-                }
-            },
-            onSelectApp: { bundleID in
-                if let index = routingEngine.rules.firstIndex(where: { $0.id == current.id }) {
-                    routingEngine.rules[index].sourceAppBundleID = bundleID
-                }
-            },
-            onChooseOtherApp: {
-                AppChip.chooseAppBundle { chosen in
-                    if !allApps.contains(where: { $0.bundleID == chosen.bundleID }) {
-                        allApps.append(chosen)
-                        allApps.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-                    }
-                    if let index = routingEngine.rules.firstIndex(where: { $0.id == current.id }) {
-                        routingEngine.rules[index].sourceAppBundleID = chosen.bundleID
-                    }
-                }
-            }
-        )
-    }
-
     private func appDisplayName(for bundleID: String) -> String {
         allApps.first(where: { $0.bundleID == bundleID })?.name
             ?? DestinationList.appName(for: bundleID)
     }
 
     @ViewBuilder
-    private func ruleIcon(_ rule: RoutingRule) -> some View {
-        if let bundleID = rule.sourceAppBundleID {
+    private func groupIcon(for bundleID: String?) -> some View {
+        if let bundleID {
             if let icon = DestinationList.appIcon(for: bundleID)
                 ?? allApps.first(where: { $0.bundleID == bundleID })?.icon {
                 Image(nsImage: icon)
                     .resizable()
                     .frame(width: OE.Size.ruleIcon, height: OE.Size.ruleIcon)
                     .clipShape(RoundedRectangle(cornerRadius: OE.Radius.ruleIcon, style: .continuous))
+            } else {
+                Image(systemName: "app")
+                    .font(.system(size: 13))
+                    .foregroundStyle(t.textTertiary)
+                    .frame(width: OE.Size.ruleIcon, height: OE.Size.ruleIcon)
             }
         } else {
             OEGlobeTile(size: OE.Size.ruleIcon)
@@ -552,22 +686,112 @@ struct SettingsView: View {
         .oeSurface(t.warnSoft, border: t.warnLine, radius: OE.Radius.row)
     }
 
-    /// Bundle IDs of apps that already have another app-only rule. A second
-    /// app-only rule for the same app would never fire, so those rows are
-    /// shown disabled; app + site rules are free to share an app.
-    private func takenAppBundleIDs(for rule: RoutingRule) -> Set<String> {
-        guard rule.siteHosts.isEmpty else { return [] }
-        return Set(
-            routingEngine.rules
-                .filter { $0.id != rule.id && $0.isAppOnly }
-                .compactMap(\.sourceAppBundleID)
-        )
-    }
-
     /// Opens a rule's site popover on the next run-loop turn: straight after a
     /// menu closes or a row is inserted, the anchor isn't ready to present yet.
     private func openSites(for id: UUID) {
         DispatchQueue.main.async { editingSitesRuleID = id }
+    }
+
+    /// Opens the top-right `+ Add app` picker on the next run-loop turn so its
+    /// anchor is mounted after switching tabs or opening Settings.
+    private func openAppPicker() {
+        runningBundleIDs = AppPickerPopover.currentRunningBundleIDs()
+        DispatchQueue.main.async { showingAppPicker = true }
+    }
+
+    private func handlePickedApp(bundleID: String) {
+        if existingAppGroupBundleIDs.contains(bundleID) {
+            scrollToGroupID = bundleID
+            highlightGroup(bundleID)
+            return
+        }
+        let target = defaultTargetDestination
+        withAnimation(OE.spring) {
+            _ = routingEngine.addRule(sourceAppBundleID: bundleID,
+                                      targetBrowserBundleID: target.browserBundleID,
+                                      profileDirectoryName: target.profileDirectoryName)
+        }
+    }
+
+    private func handlePickedAnyApp() {
+        let target = defaultTargetDestination
+        let id = withAnimation(OE.spring) {
+            routingEngine.addRule(sourceAppBundleID: nil,
+                                  targetBrowserBundleID: target.browserBundleID,
+                                  profileDirectoryName: target.profileDirectoryName)
+        }
+        draftSiteRuleIDs.insert(id)
+        openSites(for: id)
+    }
+
+    private func addSiteRule(for group: RuleGroup) {
+        let targetBrowser: String
+        let targetProfile: String?
+        if let defaultRule = group.defaultRule {
+            targetBrowser = defaultRule.targetBrowserBundleID
+            targetProfile = defaultRule.profileDirectoryName
+        } else {
+            let fallback = defaultTargetDestination
+            targetBrowser = fallback.browserBundleID
+            targetProfile = fallback.profileDirectoryName
+        }
+
+        let id = withAnimation(OE.springTight) {
+            routingEngine.addRule(sourceAppBundleID: group.sourceAppBundleID,
+                                  siteHosts: [],
+                                  targetBrowserBundleID: targetBrowser,
+                                  profileDirectoryName: targetProfile)
+        }
+        draftSiteRuleIDs.insert(id)
+        openSites(for: id)
+    }
+
+    /// Cleans up after any site rule's popover closes: drops its draft marker
+    /// (if any) and deletes the rule if no sites remain, so clearing all sites
+    /// from an existing exception removes it instead of turning it into an
+    /// app-only or inert rule.
+    private func finishSiteEditing(ruleID: UUID) {
+        draftSiteRuleIDs.remove(ruleID)
+        if let rule = routingEngine.rules.first(where: { $0.id == ruleID }),
+           rule.siteHosts.isEmpty {
+            withAnimation(OE.springTight) {
+                routingEngine.removeRule(id: ruleID)
+            }
+        }
+    }
+
+    private func updateRuleDestination(id: UUID, destination: Destination) {
+        guard let index = routingEngine.rules.firstIndex(where: { $0.id == id }) else { return }
+        routingEngine.rules[index].targetBrowserBundleID = destination.browserBundleID
+        routingEngine.rules[index].profileDirectoryName = destination.profileDirectoryName
+    }
+
+    private func deleteGroup(_ group: RuleGroup) {
+        withAnimation(OE.springTight) {
+            let removedIDs = Set(
+                routingEngine.rules
+                    .filter { $0.sourceAppBundleID == group.sourceAppBundleID }
+                    .map(\.id)
+            )
+            draftSiteRuleIDs.subtract(removedIDs)
+            routingEngine.rules.removeAll { $0.sourceAppBundleID == group.sourceAppBundleID }
+        }
+    }
+
+    private func highlightGroup(_ id: String) {
+        highlightTask?.cancel()
+        withAnimation(OE.easeFast) {
+            highlightedGroupID = id
+        }
+        highlightTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            withAnimation(OE.easeBase) {
+                if highlightedGroupID == id {
+                    highlightedGroupID = nil
+                }
+            }
+        }
     }
 
     /// Shown once saved site rules couldn't be read and only app rules were
@@ -612,7 +836,7 @@ struct SettingsView: View {
                 .frame(maxWidth: 280)
 
             Button("Add your first rule") {
-                withAnimation(OE.spring) { addEmptyRule() }
+                openAppPicker()
             }
             .buttonStyle(OESoftButtonStyle(glows: true, horizontalPadding: 14, verticalPadding: 8))
             .padding(.top, 4)
@@ -738,27 +962,73 @@ struct SettingsView: View {
                           ?? DestinationList.label(browserBundleID: browserBundleID,
                                                    profileDirectoryName: profileDirectoryName),
                           icon: current?.icon ?? DestinationList.appIcon(for: browserBundleID)) {
-            ForEach(destinations) { destination in
-                Button {
-                    onSelect(destination)
-                } label: {
-                    OEMenuRowLabel(name: destination.label,
-                                   icon: destination.profileDirectoryName == nil ? destination.icon : nil)
-                }
+            destinationMenuItems(onSelect: onSelect)
+        }
+    }
 
-                if destination.browserBundleID == SafariAccessibility.safariBundleID,
-                   destination.profileDirectoryName == nil,
-                   !hasCachedSafariProfiles {
-                    if !accessibilityTrusted {
-                        Button {
-                            SystemSettings.openAccessibility()
-                        } label: {
-                            Label("Safari profiles: allow Accessibility", systemImage: "accessibility")
-                        }
-                    } else if !isSafariRunning {
-                        Button("Open Safari once to load its profiles") {}
-                            .disabled(true)
+    private func defaultDestinationMenu(for group: RuleGroup) -> some View {
+        let defaultRule = group.defaultRule
+        let current = defaultRule.flatMap {
+            DestinationList.match(destinations,
+                                  browserBundleID: $0.targetBrowserBundleID,
+                                  profileDirectoryName: $0.profileDirectoryName)
+        }
+        let title: String = if let defaultRule {
+            current?.label ?? DestinationList.label(browserBundleID: defaultRule.targetBrowserBundleID,
+                                                    profileDirectoryName: defaultRule.profileDirectoryName)
+        } else {
+            "Default browser"
+        }
+        let icon: NSImage? = defaultRule.flatMap {
+            current?.icon ?? DestinationList.appIcon(for: $0.targetBrowserBundleID)
+        }
+
+        return OEChipMenu(title: title, icon: icon, isMuted: defaultRule == nil) {
+            Button("Default browser") {
+                if let existing = group.defaultRule {
+                    withAnimation(OE.springTight) {
+                        routingEngine.removeRule(id: existing.id)
                     }
+                }
+            }
+            Divider()
+            destinationMenuItems { destination in
+                if let existing = group.defaultRule {
+                    updateRuleDestination(id: existing.id, destination: destination)
+                } else if let bundleID = group.sourceAppBundleID {
+                    withAnimation(OE.springTight) {
+                        _ = routingEngine.addRule(sourceAppBundleID: bundleID,
+                                                  siteHosts: [],
+                                                  targetBrowserBundleID: destination.browserBundleID,
+                                                  profileDirectoryName: destination.profileDirectoryName)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func destinationMenuItems(onSelect: @escaping (Destination) -> Void) -> some View {
+        ForEach(destinations) { destination in
+            Button {
+                onSelect(destination)
+            } label: {
+                OEMenuRowLabel(name: destination.label,
+                               icon: destination.profileDirectoryName == nil ? destination.icon : nil)
+            }
+
+            if destination.browserBundleID == SafariAccessibility.safariBundleID,
+               destination.profileDirectoryName == nil,
+               !hasCachedSafariProfiles {
+                if !accessibilityTrusted {
+                    Button {
+                        SystemSettings.openAccessibility()
+                    } label: {
+                        Label("Safari profiles: allow Accessibility", systemImage: "accessibility")
+                    }
+                } else if !isSafariRunning {
+                    Button("Open Safari once to load its profiles") {}
+                        .disabled(true)
                 }
             }
         }
@@ -798,8 +1068,9 @@ struct SettingsView: View {
         }
         if route.wantsNewRule {
             route.wantsNewRule = false
+            selectedTab = .rules
             if allApps.isEmpty { loadData() }
-            withAnimation(OE.spring) { addEmptyRule() }
+            openAppPicker()
         }
     }
 
@@ -810,26 +1081,104 @@ struct SettingsView: View {
     private func setAsDefaultBrowser() {
         DefaultBrowser.claim { checkIfDefault() }
     }
+}
 
-    /// Adds a rule for the next app that has no app-only rule yet. When every
-    /// app has one, adds an "Any app" rule and opens its site editor instead —
-    /// never replacing or deleting an existing rule.
-    private func addEmptyRule() {
-        let defaultIsValid = RoutingValidation.isValidTargetBrowser(bundleID: routingEngine.defaultBrowserBundleID)
-        let targetBrowser = defaultIsValid ? routingEngine.defaultBrowserBundleID : RoutingValidation.fallbackBrowserBundleID
-        let targetProfile = defaultIsValid ? routingEngine.defaultProfileDirectoryName : nil
+// MARK: - Grouped rule card chrome
 
-        let covered = Set(routingEngine.rules.filter(\.isAppOnly).compactMap(\.sourceAppBundleID))
-        if let app = allApps.first(where: { !covered.contains($0.bundleID) }) {
-            routingEngine.addRule(sourceAppBundleID: app.bundleID,
-                                  targetBrowserBundleID: targetBrowser,
-                                  profileDirectoryName: targetProfile)
-        } else {
-            let id = routingEngine.addRule(sourceAppBundleID: nil,
-                                           targetBrowserBundleID: targetBrowser,
-                                           profileDirectoryName: targetProfile)
-            openSites(for: id)
+/// Card shell for one app (or "Any app") group, isolating header hover state
+/// so hovering one card doesn't re-render the rest of the list.
+private struct RuleGroupCardShell<Icon: View, Body: View>: View {
+    let title: String
+    let isHighlighted: Bool
+    @ViewBuilder var icon: () -> Icon
+    var onDeleteGroup: () -> Void
+    @ViewBuilder var content: () -> Body
+
+    @State private var hoveredHeader = false
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let t = OETheme.resolve(scheme)
+
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                icon()
+                Text(title)
+                    .font(OEFont.sentence.weight(.semibold))
+                    .foregroundStyle(t.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 8)
+                Button(action: onDeleteGroup) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .regular))
+                        .frame(width: 24, height: 24)
+                }
+                .buttonStyle(OETextButtonStyle(color: t.textTertiary,
+                                               hoverColor: t.danger,
+                                               horizontalPadding: 0,
+                                               verticalPadding: 0))
+                .opacity(hoveredHeader ? 1 : 0)
+                .allowsHitTesting(hoveredHeader)
+                .animation(OE.easeFast, value: hoveredHeader)
+                .accessibilityLabel("Delete all rules for \(title)")
+            }
+            .frame(minHeight: 24)
+            .contentShape(Rectangle())
+            .onHover { hoveredHeader = $0 }
+            .padding(.bottom, 6)
+
+            content()
         }
+        .padding(.horizontal, OE.Pad.ruleRowX)
+        .padding(.vertical, 12)
+        .oeSurface(t.surfaceInset,
+                   border: isHighlighted ? t.accent : t.borderInset,
+                   radius: OE.Radius.row,
+                   borderWidth: isHighlighted ? 1.5 : OE.hairline)
+        .animation(OE.easeBase, value: isHighlighted)
+    }
+}
+
+/// Decorative trunk-and-elbow connector on the left side of a rule card's
+/// branch rows. Non-last rows extend the vertical trunk to the bottom edge so
+/// consecutive rows join seamlessly; the last row terminates in a curved elbow.
+private struct OEBranchShape: Shape {
+    let isLast: Bool
+
+    static let trunkX: CGFloat = OE.Size.ruleIcon / 2
+    static let elbowRadius: CGFloat = 8
+    static let elbowEndX: CGFloat = 22
+    static let gutterWidth: CGFloat = 28
+    static let anchorY: CGFloat = OE.Size.chipHeight / 2
+
+    func path(in rect: CGRect) -> Path {
+        let x = Self.trunkX
+        let y = Self.anchorY
+        let r = Self.elbowRadius
+        let endX = Self.elbowEndX
+
+        var path = Path()
+        if isLast {
+            path.move(to: CGPoint(x: x, y: 0))
+            path.addArc(
+                tangent1End: CGPoint(x: x, y: y),
+                tangent2End: CGPoint(x: endX, y: y),
+                radius: r
+            )
+            path.addLine(to: CGPoint(x: endX, y: y))
+        } else {
+            path.move(to: CGPoint(x: x, y: 0))
+            path.addLine(to: CGPoint(x: x, y: rect.height))
+            path.move(to: CGPoint(x: x, y: y - r))
+            path.addArc(
+                tangent1End: CGPoint(x: x, y: y),
+                tangent2End: CGPoint(x: endX, y: y),
+                radius: r
+            )
+            path.addLine(to: CGPoint(x: endX, y: y))
+        }
+        return path
     }
 }
 

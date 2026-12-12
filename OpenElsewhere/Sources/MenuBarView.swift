@@ -38,21 +38,38 @@ struct MenuBarView: View {
 
             divider
 
-            if routingEngine.rules.isEmpty {
+            let groups = RuleGroups.build(routingEngine.rules)
+            if groups.isEmpty {
                 Text("No rules — everything opens in \(fallbackLabel)")
                     .font(.system(size: 12))
                     .foregroundStyle(t.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(10)
             } else {
-                ForEach(routingEngine.rules) { rule in
-                    ruleRow(rule)
+                ForEach(groups) { group in
+                    if let bundleID = group.sourceAppBundleID {
+                        appGroupRow(group, bundleID: bundleID)
+                    } else {
+                        ForEach(group.siteRules) { rule in
+                            anyAppRuleRow(rule)
+                        }
+                    }
                 }
             }
 
             divider
 
+            actionRow("New Rule…", shortcut: "⌘N") {
+                SettingsRoute.shared.requestNewRule()
+                openWindow(id: "settings")
+                NSApp.activate(ignoringOtherApps: true)
+                dismissPanel()
+            }
+            .keyboardShortcut("n", modifiers: .command)
+
             actionRow("Settings…", shortcut: "⌘,") {
+                SettingsRoute.shared.wantsNewRule = false
+                SettingsRoute.shared.requestedTab = .general
                 openWindow(id: "settings")
                 NSApp.activate(ignoringOtherApps: true)
                 dismissPanel()
@@ -90,23 +107,52 @@ struct MenuBarView: View {
             .padding(.vertical, 5)
     }
 
-    private func ruleRow(_ rule: RoutingRule) -> some View {
-        // A rule that can't fire (no app and no site, or shadowed by an
-        // earlier app-only rule) is dimmed; Settings explains why.
-        let canFire = !rule.isInert && !RuleResolver.isShadowed(rule, in: routingEngine.rules)
+    private func appGroupRow(_ group: RuleGroup, bundleID: String) -> some View {
+        let defaultLabel = group.defaultRule.map {
+            DestinationList.label(browserBundleID: $0.targetBrowserBundleID,
+                                  profileDirectoryName: $0.profileDirectoryName)
+        }
+        let summary = RuleGroups.menuBarDestinationSummary(
+            defaultDestination: defaultLabel,
+            siteRuleCount: group.siteRules.count
+        )
 
         return HStack(spacing: 8) {
-            if let bundleID = rule.sourceAppBundleID {
-                if let icon = DestinationList.appIcon(for: bundleID) {
-                    Image(nsImage: icon)
-                        .resizable()
-                        .frame(width: 18, height: 18)
-                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                }
-            } else {
-                OEGlobeTile()
+            if let icon = DestinationList.appIcon(for: bundleID) {
+                Image(nsImage: icon)
+                    .resizable()
+                    .frame(width: 18, height: 18)
+                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             }
-            Text(sourceLabel(rule))
+            Text(DestinationList.appName(for: bundleID))
+                .foregroundStyle(t.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Text("→")
+                .foregroundStyle(t.textTertiary)
+            Text(summary)
+                .foregroundStyle(t.textSecondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .font(OEFont.menuRow)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: OE.Radius.menuRow, style: .continuous)
+                .fill(hoveredRow == group.id ? t.surfaceControl : .clear)
+        )
+        .contentShape(Rectangle())
+        .onHover { hoveredRow = $0 ? group.id : nil }
+    }
+
+    private func anyAppRuleRow(_ rule: RoutingRule) -> some View {
+        let canFire = !rule.isInert
+
+        return HStack(spacing: 8) {
+            OEGlobeTile()
+            Text(anyAppSourceLabel(rule))
                 .foregroundStyle(t.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -117,8 +163,8 @@ struct MenuBarView: View {
                 .foregroundStyle(t.textSecondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .font(OEFont.menuRow)
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -131,11 +177,10 @@ struct MenuBarView: View {
         .opacity(canFire ? 1 : 0.5)
     }
 
-    /// "WhatsApp", "WhatsApp · github.com", "Any app · drive.google.com +1".
-    private func sourceLabel(_ rule: RoutingRule) -> String {
-        let app = rule.sourceAppBundleID.map(DestinationList.appName(for:)) ?? "Any app"
-        guard let sites = SiteHost.summary(rule.siteHosts) else { return app }
-        return "\(app) · \(sites)"
+    /// "Any app · drive.google.com +1", or "Any app" for an inert rule.
+    private func anyAppSourceLabel(_ rule: RoutingRule) -> String {
+        guard let sites = SiteHost.summary(rule.siteHosts) else { return "Any app" }
+        return "Any app · \(sites)"
     }
 
     private func actionRow(_ title: String,

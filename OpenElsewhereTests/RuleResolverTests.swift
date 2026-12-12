@@ -64,4 +64,24 @@ final class RuleResolverTests: XCTestCase {
         XCTAssertFalse(RuleResolver.isShadowed(r3, in: list))
         XCTAssertEqual(resolve(whatsApp, "https://example.com", in: [r1, r1b]), r1)
     }
+
+    func test_perAppDefaultWithSiteException() {
+        let mail = "com.apple.mail"
+        let claudePersonal = RoutingRule(
+            sourceAppBundleID: claude,
+            targetBrowserBundleID: "com.google.Chrome",
+            profileDirectoryName: "Profile 2"
+        )
+        let claudeJiraWork = RoutingRule(
+            sourceAppBundleID: claude,
+            siteHosts: ["jira.com"],
+            targetBrowserBundleID: "com.google.Chrome",
+            profileDirectoryName: "Profile 1"
+        )
+        let scenario = [claudePersonal, claudeJiraWork]
+
+        XCTAssertEqual(resolve(claude, "https://x.jira.com/a", in: scenario), claudeJiraWork)
+        XCTAssertEqual(resolve(claude, "https://example.com", in: scenario), claudePersonal)
+        XCTAssertNil(resolve(mail, "https://jira.com", in: scenario))
+    }
 }

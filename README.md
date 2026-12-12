@@ -23,8 +23,8 @@ I use Safari for personal browsing and separate profiles or browsers for work. I
 
 ## Features
 
-- 🧭 **Per-app routing rules** — pick a source app, pick a target browser and optional profile.
-- 🌐 **Site rules** — send links to a site (like `drive.google.com`, including everything under it) to a chosen browser, from any app or just one. The most specific rule wins: app + site, then site, then app.
+- 🧭 **Per-app routing cards** — each app gets one card with its default browser ("all other links") plus any number of site-specific exceptions (for example, links from Claude to `jira.com` open in **Chrome · Work**, `github.com` in **Arc**, and all other links in **Chrome · Personal**).
+- 🌐 **Site rules** — send links to a site (like `drive.google.com` or `jira.com*`, matching that host and all subdomains) to a chosen browser, for one app or any app. Site rules win over an app's other links, and any-app site rules apply when the app has none for that site.
 - 🪟 **Opens in your existing browser window** — new links appear as tabs, not new windows, even for Arc and Dia (which normally route external links through a detached popup).
 - 🪪 **Native browser-profile routing** — works out of the box for **Safari**, **Chromium-family browsers** (Chrome, Brave, Edge, Vivaldi, Opera, Arc, Dia), and **Firefox** — no helper scripts needed.
 - 📎 **Menu bar + settings window** — no dock icon, quick toggle, full rule editor.
@@ -94,10 +94,12 @@ Then in Xcode: **Product → Archive** (for a release build) or **⌘R** to run 
 ## Usage
 
 1. Launch **OpenElsewhere**. A compass icon appears in the menu bar.
-2. Click the icon → **Settings…**
+2. Click the icon → **Settings…** (`⌘,`) to open the **General** tab, or **New Rule…** (`⌘N`) to jump straight to the **Rules** tab with the app picker open.
 3. Click **Make it Default** to register OpenElsewhere as your default link handler. Your old default browser is remembered by macOS and can be restored any time in **System Settings → Desktop & Dock → Default web browser**.
 4. Pick a **Default Browser** — the fallback when no rule matches (usually Safari).
-5. Click **+ Add Rule** to create app-to-browser mappings. Use the **to** chip to limit a rule to sites, or pick **Any app** to send a site's links to one browser whatever app they come from. You can paste several sites at once, separated by commas.
+5. In the **Rules** tab, click **+ Add app** to create a card for an app (or pick **Any app** for cross-app site rules):
+   - Use **all other links open in** to choose the app's default browser/profile (or set it back to **Default browser** if you only want site exceptions for that app).
+   - Click **+ Add sites** inside any card to add site-specific exceptions (for example, inside **Claude**: `jira.com` → **Chrome · Work**, `github.com` → **Arc**, all other links → **Chrome · Personal**). You can type bare hosts, paste full URLs, include wildcards like `*.jira.com` or `jira.com*`, or paste several sites separated by commas.
 6. Optionally pick a **profile** from the combined destination menu (shown for Safari, Chromium browsers, and Firefox when 2+ profiles exist).
 
 ### Automatic updates
@@ -139,6 +141,7 @@ OpenElsewhere/
     │   ├── Updater.swift               # Sparkle 2 controller + gentle reminders delegate
     │   ├── FeedURLOverride.swift       # Localhost-only appcast override for release testing
     │   ├── RoutingEngine.swift         # Rules, Firefox path migration, routing entry point
+    │   ├── RuleGroups.swift            # Pure grouping view: flat rules → app cards + Any app
     │   ├── RuleResolver.swift          # Precedence: app + site → site → app
     │   ├── RuleStore.swift             # Two-key rule storage (older builds stay safe)
     │   ├── SandboxMigration.swift      # One-time import from legacy sandboxed container
