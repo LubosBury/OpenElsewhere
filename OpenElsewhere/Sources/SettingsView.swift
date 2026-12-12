@@ -13,7 +13,7 @@ struct SettingsView: View {
     @EnvironmentObject var updater: Updater
     @ObservedObject private var route = SettingsRoute.shared
 
-    @SceneStorage("settingsTab") private var selectedTab: SettingsTab = .rules
+    @SceneStorage("settingsTab") private var selectedTab: SettingsTab = .general
 
     @State private var browsers: [AppInfo] = []
     @State private var allApps: [AppInfo] = []
@@ -132,6 +132,7 @@ struct SettingsView: View {
             loadData()
             consumePendingRoute()
         }
+        .onChange(of: route.requestedTab) { _, _ in consumePendingRoute() }
         .onChange(of: route.wantsNewRule) { _, _ in consumePendingRoute() }
         // The user leaves the app to change the default browser or grant
         // permissions, so returning to the window is exactly when every

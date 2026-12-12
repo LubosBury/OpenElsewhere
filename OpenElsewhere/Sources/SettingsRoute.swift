@@ -16,10 +16,11 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
 /// One-shot navigation intents handed to the Settings window from outside it.
 ///
-/// Onboarding's last step has to open Settings *on the Rules tab* with a fresh
-/// rule already inserted. `openWindow` cannot carry that, and the window may
-/// not be mounted when the request is made, so the intent is parked here and
-/// consumed by `SettingsView` whenever it next appears.
+/// Menu bar "New Rule…" and onboarding's last step open Settings *on the Rules
+/// tab* with the `+ Add app` picker open, while menu bar "Settings…" opens on
+/// General. `openWindow` cannot carry that, and the window may not be mounted
+/// when the request is made, so the intent is parked here and consumed by
+/// `SettingsView` whenever it appears or updates.
 @MainActor
 final class SettingsRoute: ObservableObject {
     static let shared = SettingsRoute()
