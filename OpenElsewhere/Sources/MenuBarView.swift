@@ -134,8 +134,8 @@ struct MenuBarView: View {
                 .foregroundStyle(t.textSecondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .font(OEFont.menuRow)
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -163,8 +163,8 @@ struct MenuBarView: View {
                 .foregroundStyle(t.textSecondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .font(OEFont.menuRow)
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
