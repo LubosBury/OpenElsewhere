@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 
 /// Opens URLs in specific browsers, optionally targeting a named profile.
 ///
@@ -31,6 +32,8 @@ import Foundation
 /// caller (the `AppDelegate` Apple Event handler) is already main-isolated.
 @MainActor
 enum BrowserLauncher {
+
+    private static let logger = Logger(subsystem: "com.openelsewhere.app", category: "BrowserLauncher")
 
     /// UserDefaults key set to `true` when macOS blocks an automation event
     /// with `errAEEventNotPermitted` (-1743). `SettingsView` observes this
@@ -190,7 +193,7 @@ enum BrowserLauncher {
             _ = try await NSWorkspace.shared.openApplication(at: appURL, configuration: configuration)
             return true
         } catch {
-            print("OpenElsewhere: openApplication(\(appURL.lastPathComponent)) failed: \(error.localizedDescription)")
+            logger.error("openApplication(\(appURL.lastPathComponent, privacy: .public)) failed: \(error.localizedDescription, privacy: .public)")
             return false
         }
     }
@@ -206,7 +209,7 @@ enum BrowserLauncher {
                                                   withApplicationAt: appURL,
                                                   configuration: configuration)
         } catch {
-            print("OpenElsewhere: open(\(url.absoluteString)) in \(appURL.lastPathComponent) failed: \(error.localizedDescription)")
+            logger.error("open(\(url.absoluteString, privacy: .private)) in \(appURL.lastPathComponent, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
             NSWorkspace.shared.open(url)
         }
     }
@@ -256,7 +259,7 @@ enum BrowserLauncher {
 
         if let info = errorInfo {
             let code = (info[NSAppleScript.errorNumber] as? Int) ?? 0
-            print("OpenElsewhere: AppleScript for \(targetName) failed (\(code)): \(info)")
+            logger.error("AppleScript for \(targetName, privacy: .public) failed (\(code, privacy: .public)): \(String(describing: info), privacy: .private)")
 
             if code == errAEEventNotPermitted {
                 UserDefaults.standard.set(true, forKey: automationDeniedDefaultsKey)
@@ -317,7 +320,7 @@ enum BrowserLauncher {
         // Creating a new profile window (or waiting for Safari's AX File menu
         // after a cold launch) requires Accessibility permission.
         guard SafariAccessibility.isTrusted else {
-            print("OpenElsewhere: Safari profile '\(profileName)' requires Accessibility permission to open a new profile window; falling back to default profile.")
+            logger.notice("Safari profile '\(profileName, privacy: .private)' requires Accessibility permission to open a new profile window; falling back to default profile.")
             return false
         }
 
@@ -327,7 +330,7 @@ enum BrowserLauncher {
             do {
                 _ = try await NSWorkspace.shared.openApplication(at: appURL, configuration: config)
             } catch {
-                print("OpenElsewhere: failed to launch Safari for profile '\(profileName)': \(error.localizedDescription)")
+                logger.error("Failed to launch Safari for profile '\(profileName, privacy: .private)': \(error.localizedDescription, privacy: .public)")
                 return false
             }
 
@@ -341,7 +344,7 @@ enum BrowserLauncher {
                 try? await Task.sleep(nanoseconds: 100_000_000)
             }
             guard menuReady else {
-                print("OpenElsewhere: Safari launched but AX File menu did not become ready within 5 s; falling back.")
+                logger.warning("Safari launched but AX File menu did not become ready within 5 s; falling back.")
                 return false
             }
 
@@ -360,7 +363,7 @@ enum BrowserLauncher {
         // AX-press `File › New Window › New <Profile> Window`, wait up to 3 s
         // for the new window to appear, then load `url` into it.
         guard let existingWindowIDs = fetchSafariWindowIDs() else {
-            print("OpenElsewhere: could not read Safari window IDs before creating profile window; falling back.")
+            logger.warning("Could not read Safari window IDs before creating profile window; falling back.")
             return false
         }
 
@@ -379,7 +382,7 @@ enum BrowserLauncher {
         }
 
         guard let targetWindowID = newWindowID else {
-            print("OpenElsewhere: pressed Safari menu for '\(profileName)' but no new window appeared within 3 s; falling back.")
+            logger.warning("Pressed Safari menu for '\(profileName, privacy: .private)' but no new window appeared within 3 s; falling back.")
             return false
         }
 
@@ -400,7 +403,7 @@ enum BrowserLauncher {
         end tell
         """
         guard runAppleScript(loadScript, targetName: safariScriptingName) != nil else {
-            print("OpenElsewhere: failed to set URL in new Safari '\(profileName)' window; falling back.")
+            logger.error("Failed to set URL in new Safari '\(profileName, privacy: .private)' window; falling back.")
             return false
         }
         return true

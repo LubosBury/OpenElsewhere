@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Persists routing rules in `UserDefaults` so that older builds of the app
 /// can still read them.
@@ -14,6 +15,8 @@ import Foundation
 ///   recovery never fires and wipes anything — and never sees a site rule
 ///   it would misread as "all links from this app".
 struct RuleStore {
+    private static let logger = Logger(subsystem: "com.openelsewhere.app", category: "RuleStore")
+
     static let v2Key = "routingRules.v2"
     static let legacyKey = "routingRules"
     /// Prefix for corruption-recovery backups of blobs that failed to decode.
@@ -74,7 +77,7 @@ struct RuleStore {
         } catch {
             // Encoding our own Codable shouldn't fail, but if it does we'd
             // rather log than silently lose state.
-            print("OpenElsewhere: failed to encode routing rules — \(error.localizedDescription)")
+            Self.logger.error("Failed to encode routing rules — \(error.localizedDescription, privacy: .public)")
         }
     }
 
@@ -89,10 +92,7 @@ struct RuleStore {
             // corrupt legacy blob in the same second don't overwrite each other.
             let backupKey = Self.backupPrefix + String(Int(Date().timeIntervalSince1970)) + "." + key
             defaults.set(data, forKey: backupKey)
-            print("""
-                  OpenElsewhere: failed to decode \(key) — \(error.localizedDescription). \
-                  Corrupted blob preserved under UserDefaults key \(backupKey).
-                  """)
+            Self.logger.error("Failed to decode \(key, privacy: .public) — \(error.localizedDescription, privacy: .public). Corrupted blob preserved under UserDefaults key \(backupKey, privacy: .public).")
             return .failure(BackedUp(key: backupKey))
         }
     }

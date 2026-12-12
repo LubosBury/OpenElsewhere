@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// One-time migration of preferences from the retired sandboxed App Store build
 /// (`~/Library/Containers/com.openelsewhere.app/Data/Library/Preferences/com.openelsewhere.app.plist`)
@@ -7,6 +8,8 @@ import Foundation
 /// The sandbox container is never deleted. If macOS denies read access (App Data
 /// protection), the failure is logged and launch proceeds normally.
 enum SandboxMigration {
+
+    private static let logger = Logger(subsystem: "com.openelsewhere.app", category: "SandboxMigration")
 
     static let migratedFlagKey = "didMigrateFromSandboxContainer"
     static let defaultBrowserKey = "defaultBrowserBundleID"
@@ -40,12 +43,12 @@ enum SandboxMigration {
         do {
             let data = try Data(contentsOf: containerPlistURL)
             guard let parsed = try PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else {
-                print("OpenElsewhere: sandbox container plist at \(containerPlistURL.path) had unexpected format; skipping migration.")
+                logger.warning("Sandbox container plist at \(containerPlistURL.path, privacy: .private) had unexpected format; skipping migration.")
                 return false
             }
             plistDict = parsed
         } catch {
-            print("OpenElsewhere: unable to read sandbox container preferences (\(error.localizedDescription)); continuing without migration.")
+            logger.error("Unable to read sandbox container preferences (\(error.localizedDescription, privacy: .public)); continuing without migration.")
             return false
         }
 
@@ -68,7 +71,7 @@ enum SandboxMigration {
         }
 
         if copiedAny {
-            print("OpenElsewhere: migrated rules and defaults from sandbox container.")
+            logger.info("Migrated rules and defaults from sandbox container.")
         }
         return copiedAny
     }

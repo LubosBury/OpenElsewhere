@@ -1,4 +1,5 @@
 import Foundation
+import os
 import ServiceManagement
 
 /// Login-item registration via `SMAppService.mainApp`.
@@ -9,6 +10,8 @@ import ServiceManagement
 /// caching it.
 @MainActor
 enum LaunchAtLogin {
+
+    private static let logger = Logger(subsystem: "com.openelsewhere.app", category: "LaunchAtLogin")
 
     static var isEnabled: Bool {
         SMAppService.mainApp.status == .enabled
@@ -30,7 +33,8 @@ enum LaunchAtLogin {
                 try SMAppService.mainApp.unregister()
             }
         } catch {
-            print("OpenElsewhere: launch-at-login \(enabled ? "register" : "unregister") failed — \(error.localizedDescription)")
+            let action = enabled ? "register" : "unregister"
+            logger.error("Launch-at-login \(action, privacy: .public) failed — \(error.localizedDescription, privacy: .public)")
         }
         return isEnabled
     }
