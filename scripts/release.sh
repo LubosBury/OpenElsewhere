@@ -38,7 +38,18 @@ fi
 TAG="v${VERSION}"
 TEAM_ID="${TEAM_ID:-78QQBJB52G}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-purser-notary}"
-SPARKLE_VERSION="${SPARKLE_VERSION:-2.10.1}"
+DEFAULT_SPARKLE_VERSION="2.10.1"
+DEFAULT_SPARKLE_SHA256="1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27"
+SPARKLE_VERSION="${SPARKLE_VERSION:-${DEFAULT_SPARKLE_VERSION}}"
+if [[ -z "${SPARKLE_SHA256:-}" ]]; then
+  if [[ "${SPARKLE_VERSION}" == "${DEFAULT_SPARKLE_VERSION}" ]]; then
+    SPARKLE_SHA256="${DEFAULT_SPARKLE_SHA256}"
+  else
+    echo "FAIL: SPARKLE_VERSION was overridden to '${SPARKLE_VERSION}' without setting SPARKLE_SHA256." >&2
+    exit 1
+  fi
+fi
+SPARKLE_SHA256="$(printf '%s' "${SPARKLE_SHA256}" | tr '[:upper:]' '[:lower:]')"
 SPARKLE_DIR="build/sparkle"
 SPARKLE_GENERATE_APPCAST="${SPARKLE_DIR}/bin/generate_appcast"
 UPDATES_DIR="build/updates"
@@ -49,7 +60,7 @@ STABLE_DMG="build/OpenElsewhere.dmg"
 
 echo "==> Preflight checks for ${TAG}"
 
-for tool in git gh xcodegen create-dmg xcodebuild xcrun security curl tar python3; do
+for tool in git gh xcodegen create-dmg xcodebuild xcrun security curl tar shasum python3; do
   command -v "${tool}" >/dev/null || {
     echo "FAIL: missing dependency '${tool}'." >&2
     echo "  brew install xcodegen create-dmg gh" >&2
@@ -147,15 +158,27 @@ cp "${VERSIONED_DMG}" "${STABLE_DMG}"
 
 echo "==> Ensuring Sparkle ${SPARKLE_VERSION} CLI tools in ${SPARKLE_DIR}"
 CACHED_SPARKLE_VERSION="$(cat "${SPARKLE_DIR}/.version" 2>/dev/null || true)"
-if [[ ! -x "${SPARKLE_GENERATE_APPCAST}" ]] || [[ "${CACHED_SPARKLE_VERSION}" != "${SPARKLE_VERSION}" ]]; then
+CACHED_SPARKLE_SHA256="$(cat "${SPARKLE_DIR}/.sha256" 2>/dev/null || true)"
+if [[ ! -x "${SPARKLE_GENERATE_APPCAST}" ]] \
+  || [[ "${CACHED_SPARKLE_VERSION}" != "${SPARKLE_VERSION}" ]] \
+  || [[ "${CACHED_SPARKLE_SHA256}" != "${SPARKLE_SHA256}" ]]; then
   rm -rf "${SPARKLE_DIR}"
   mkdir -p "${SPARKLE_DIR}"
   SPARKLE_TARBALL="${SPARKLE_DIR}/Sparkle-${SPARKLE_VERSION}.tar.xz"
   curl -fL "https://github.com/sparkle-project/Sparkle/releases/download/${SPARKLE_VERSION}/Sparkle-${SPARKLE_VERSION}.tar.xz" \
     -o "${SPARKLE_TARBALL}"
+  ACTUAL_SPARKLE_SHA256="$(shasum -a 256 "${SPARKLE_TARBALL}" | awk '{print $1}')"
+  if [[ "${ACTUAL_SPARKLE_SHA256}" != "${SPARKLE_SHA256}" ]]; then
+    rm -f "${SPARKLE_TARBALL}"
+    echo "FAIL: SHA-256 mismatch for Sparkle-${SPARKLE_VERSION}.tar.xz." >&2
+    echo "  expected: ${SPARKLE_SHA256}" >&2
+    echo "  actual:   ${ACTUAL_SPARKLE_SHA256}" >&2
+    exit 1
+  fi
   tar -xf "${SPARKLE_TARBALL}" -C "${SPARKLE_DIR}"
   rm -f "${SPARKLE_TARBALL}"
   printf '%s\n' "${SPARKLE_VERSION}" > "${SPARKLE_DIR}/.version"
+  printf '%s\n' "${SPARKLE_SHA256}" > "${SPARKLE_DIR}/.sha256"
 fi
 
 echo "==> Preparing Sparkle appcast in ${UPDATES_DIR}"

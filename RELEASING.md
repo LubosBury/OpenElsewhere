@@ -50,10 +50,10 @@ From a clean, up-to-date `main` branch:
 
 `scripts/release.sh` runs the full release in one command:
 
-1. **Preflight** — verifies you are on `main`, the working tree is clean and synced with `origin/main`, tag `v1.1.0` does not exist yet, `gh auth status` succeeds, the `Developer ID Application` certificate for team `78QQBJB52G` is present, the `purser-notary` profile responds to `xcrun notarytool history`, and `SUPublicEDKey` in `project.yml` is no longer the placeholder.
-2. **Build, sign, notarize, staple** — invokes `scripts/build-dmg.sh 1.1.0 <build>` with `CURRENT_PROJECT_VERSION` set to `git rev-list --count HEAD` (monotonically increasing on `main`). Verifies bundle ID (`com.openelsewhere.app`), version, hardened runtime, team `78QQBJB52G`, `stapler validate`, and `spctl`.
+1. **Preflight** — verifies you are on `main`, the working tree is clean and synced with `origin/main`, tag `v1.1.0` does not exist yet, `gh auth status` succeeds, the `Developer ID Application` certificate for team `78QQBJB52G` is present, the `purser-notary` profile responds to `xcrun notarytool history`, `SUPublicEDKey` in `project.yml` is no longer the placeholder, and the Sparkle version pinned in `OpenElsewhere.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` matches `SPARKLE_VERSION`.
+2. **Build, sign, notarize, staple** — invokes `scripts/build-dmg.sh 1.1.0 <build>` with `CURRENT_PROJECT_VERSION` set to `git rev-list --count HEAD` (monotonically increasing on `main`). Verifies bundle ID (`com.openelsewhere.app`), version, hardened runtime, team `78QQBJB52G`, shipped entitlements (`com.apple.security.automation.apple-events` only), `stapler validate`, and `spctl`.
 3. **Stable asset** — copies `build/OpenElsewhere-1.1.0.dmg` to `build/OpenElsewhere.dmg` so `https://github.com/LubosBury/OpenElsewhere/releases/latest/download/OpenElsewhere.dmg` always resolves to the latest release.
-4. **Sparkle appcast** — downloads Sparkle's CLI tools into `build/sparkle/` (cached, gitignored), fetches the previous `appcast.xml` from `releases/latest/download/appcast.xml` if one exists, copies the versioned DMG into `build/updates/`, and runs `generate_appcast` using the EdDSA private key in the login keychain. Validates that `build/updates/appcast.xml` contains the new `sparkle:version` (`CFBundleVersion`) and a `sparkle:edSignature` before tagging anything.
+4. **Sparkle appcast** — downloads Sparkle's CLI tools into `build/sparkle/` (cached, gitignored), verifies the tarball SHA-256 against `SPARKLE_SHA256` before extraction (and re-checks `build/sparkle/.sha256` on cache hits), fetches the previous `appcast.xml` from `releases/latest/download/appcast.xml` if one exists, copies the versioned DMG into `build/updates/`, and runs `generate_appcast` using the EdDSA private key in the login keychain. Validates that `build/updates/appcast.xml` contains the new `sparkle:version` (`CFBundleVersion`) and a `sparkle:edSignature` before tagging anything.
 5. **Tag & push** — creates annotated tag `v1.1.0` and pushes it to `origin`.
 6. **GitHub Release** — runs `gh release create` attaching `build/OpenElsewhere-1.1.0.dmg`, `build/OpenElsewhere.dmg`, and `build/updates/appcast.xml`. If this step fails after the tag is pushed, the script leaves the tag intact and prints the exact command to resume.
 7. **SHA256** — prints the SHA256 for the optional Homebrew cask bump.
@@ -117,6 +117,28 @@ defaults delete com.openelsewhere.app OE_FEED_URL_OVERRIDE
 ```
 
 `OE_FEED_URL_OVERRIDE` only accepts `http://localhost` URLs; any other value is ignored so production builds always fall back to `SUFeedURL`.
+
+### Upgrading Sparkle
+
+Both the embedded SwiftPM framework (`project.yml` + `Package.resolved`) and the CLI tools downloaded by `scripts/release.sh` are pinned to the same exact version, and `scripts/release.sh` verifies the tarball's SHA-256 before extracting or running `generate_appcast`. Update all of them together in one commit:
+
+```bash
+NEW_VER=2.10.2  # example
+curl -fL "https://github.com/sparkle-project/Sparkle/releases/download/${NEW_VER}/Sparkle-${NEW_VER}.tar.xz" \
+  -o "/tmp/Sparkle-${NEW_VER}.tar.xz"
+shasum -a 256 "/tmp/Sparkle-${NEW_VER}.tar.xz"
+rm -f "/tmp/Sparkle-${NEW_VER}.tar.xz"
+```
+
+1. Update `DEFAULT_SPARKLE_VERSION` and `DEFAULT_SPARKLE_SHA256` in `scripts/release.sh`.
+2. Update `exactVersion` under `packages.Sparkle` in `project.yml`.
+3. Regenerate the Xcode project and update the tracked lockfile:
+   ```bash
+   xcodegen generate && xcodebuild -project OpenElsewhere.xcodeproj -resolvePackageDependencies
+   ```
+4. Commit `scripts/release.sh`, `project.yml`, `OpenElsewhere.xcodeproj/project.pbxproj`, and `OpenElsewhere.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` together.
+
+If you temporarily override `SPARKLE_VERSION` via environment variable, you must also supply a matching `SPARKLE_SHA256` (otherwise `release.sh` aborts instead of skipping checksum verification).
 
 ---
 
