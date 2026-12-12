@@ -1,74 +1,102 @@
-# Handover H: several rules for the same app
+# Handover H: rules grouped by app (default + site exceptions)
 
 **Branch:** `feature/multi-rule-per-app` (from `main`, start only after handover G / release 1.1.3 is merged)
 **Release:** 1.1.4
-**Size:** small. UI + one normalizer tweak. No model, storage or resolver changes.
+**Size:** medium. Settings → Rules tab is rebuilt as app cards. No storage format change, no resolver change.
 
 ## Goal
 
-The user wants, for example:
+The user wants to manage routing **per source app**, the way the landing page (bozkovo.org/openelsewhere, `src/components/openelsewhere/RulesDemo.tsx` in `LubosBury/bozkovo`) suggests it works:
 
-- Links from **Claude** → open in Chrome, **Personal** profile (default for that app)
-- Links from **Claude** to **jira.com** → open in Chrome, **Work** profile
+```
+[Claude icon] Claude
+   ├─ to  jira.com, atlassian.net   open in  [Chrome · Work]
+   ├─ to  github.com                open in  [Arc]
+   └─ all other links               open in  [Chrome · Personal]
+   + Add sites
+```
+
+Today every rule is an independent row, and the app picker won't even let you pick an app twice. After this handover, an app appears once, as a card, and its site-specific exceptions live inside it.
 
 ## What already works (do not rewrite)
 
-The data model and the resolver already support this. `RuleResolver.resolve` checks, most specific first:
+`RuleResolver.resolve` already picks, most specific first: (1) this app + matching site (longest site wins), (2) any app + matching site, (3) this app's app-only rule. `RoutingRule` and `RuleStore` already store app+site rules. **Do not touch `RuleResolver`, `RoutingRule` or the persisted format.** Grouping is purely a view over the existing flat `[RoutingRule]`.
 
-1. app + site rules for this app (longest matching site wins)
-2. any-app + site rules
-3. the app-only rule for this app
+## Mapping flat rules → cards
 
-So two rules `Claude → (any site) → Personal` and `Claude + jira.com → Work` already route correctly. `RuleResolverTests` covers it. **Do not touch `RuleResolver`, `RoutingRule`, `RuleStore`.**
+Pure function, new file `RuleGroups.swift`, unit-tested:
 
-## The actual bug: the UI blocks it
+```swift
+struct RuleGroup: Identifiable {
+    let id: String              // bundle ID, or "any" for the any-app group
+    let sourceAppBundleID: String?   // nil = any app
+    var defaultRule: RoutingRule?    // app-only rule (first one; see duplicates)
+    var siteRules: [RoutingRule]     // app + site rules, in stored order
+    var duplicateDefaults: [RoutingRule] // extra app-only rules for the same app (legacy data)
+}
+enum RuleGroups { static func build(_ rules: [RoutingRule]) -> [RuleGroup] }
+```
 
-`SettingsView.takenAppBundleIDs(for:)` disables every app that already has an app-only rule whenever the rule being edited has no sites yet. A new rule (from "+") always starts with no sites, so the user can never pick Claude a second time. The only way around is the non-obvious order "add sites first, then pick the app", which nobody will find.
+- One group per distinct `sourceAppBundleID`, ordered by the first appearance of any of its rules (stable, nothing jumps while editing).
+- The any-app group (site rules with `sourceAppBundleID == nil`) is always **last**, titled "Any app". Hidden when empty.
+- Inert rules (no app, no sites) go into the any-app group as site rules with an empty site chip, so the existing inert warning still shows.
+- `duplicateDefaults`: shown as extra rows with the existing amber "never fires" warning and a delete button. Nothing new creates them.
 
-## Changes
+## Card UI
 
-### 1. App picker: never disable apps
+One `OE` surface card per group (reuse `oeSurface`, `OE.Radius.row`, theme tokens from `DesignSystem.swift`; no new colours).
 
-- `AppPickerModel.rows(...)`: rename the `taken` parameter to `hasRule` and the row field `isDisabled` to `hasRule`. It is now a hint only: the row is selectable, keyboard-navigable and hoverable like any other.
-- `AppPickerPopover.appRowView`: drop the disabled branch. Keep the trailing `"has a rule"` label (`OEFont.hint`, `t.textTertiary`) when `hasRule && !isSelected`; selected row still shows the checkmark. Full opacity icon and primary text colour for all rows.
-- `AppPickerModel.navigableEntries`: include all app rows (nothing is skipped any more).
-- `SettingsView.takenAppBundleIDs(for:)` → rename to `appsWithAppOnlyRule(excluding:)`, return app-only bundle IDs of *other* rules, **regardless of whether the edited rule has sites** (the hint is informative either way).
+**Header row:** app icon (`OE.Size.ruleIcon`, globe tile for Any app) + app name in `OEFont.sentence` weight semibold. Trailing: a quiet `xmark` that deletes the whole group (all its rules). Undo isn't available, so the button is only shown on hover of the header, same style as today's delete.
 
-### 2. Picking an already-used app opens the site editor
+**Exception rows** (one per `siteRules` entry): `to [SiteChip] open in [destination menu]` + row delete `xmark`. Reuse the existing `SiteChip` and `destinationMenu` exactly, keyed by rule id as today.
 
-In `SettingsView.appPicker` → `onSelectApp` (and the same in `onChooseOtherApp`): after setting `sourceAppBundleID`, if the rule has **no sites** and **another app-only rule for the same app exists**, call `openSites(for: current.id)`. The user's next step is obviously "which sites", so put the cursor there.
+**Default row** (app groups only, always last): `all other links open in [destination menu]`.
+- If the group has no `defaultRule`, the menu shows "Default browser" (dimmed). Choosing a destination creates the app-only rule; choosing "Default browser" again deletes it. Add a "Default browser" item at the top of the destination menu for this row only.
+- Any-app group has no default row (that's the General tab's default browser).
 
-### 3. Clearer warning for an unfinished duplicate
+**Branch connector:** rows hang off a thin vertical trunk on the left of the card body with a short curved elbow into each row, echoing the landing-page branches. Draw with a `Path` in `t.borderHairline`; 1pt; elbow radius ~8pt. Decorative only, `accessibilityHidden(true)`.
 
-If the user closes the site popover without adding a site, the rule is an app-only duplicate and `RuleResolver.isShadowed` is already true. Change the text in `ruleWarning` for that case to:
+**Add sites:** a `+ Add sites` text button at the bottom of every card. It appends an app+site rule for that app (destination = the group's default destination if any, else the global default), then calls `openSites(for:)` so the site popover opens immediately. If the popover closes with no site, delete that empty rule instead of leaving an inert row.
 
-> "Claude already has a rule for all links. Add sites here to make this one an exception."
+**Card order caption:** replace "Checked most specific first: app + site, then site, then app." with "Site rules win over an app's other links. Any-app site rules apply when the app has none for that site." in `OEFont.rowSubtitle`, `t.textTertiary`.
 
-(App name via `appDisplayName(for:)`, as today.) Keep the inert-rule warning unchanged.
+## Adding an app
 
-### 4. Accept a trailing `*` in sites
+- Top-right button becomes `+ Add app`. It opens the existing `AppPickerPopover` anchored to the button.
+- Picking an app with **no group**: append an app-only rule with the global default destination (same as today's `addEmptyRule`), new card animates in.
+- Picking an app that **already has a group**: don't create anything; scroll that card into view (`ScrollViewReader`) and briefly highlight it (accent border for ~1s).
+- "Any app" in the picker: append an any-app rule and open its site popover (same as today).
+- Picker rows: rename `isDisabled` → `hasRule`, it's a hint only ("has rules" trailing label), every row is selectable and keyboard-navigable. Rename `taken` param to `hasRule`.
+- Menu bar "New rule…" (`SettingsRoute.wantsNewRule`) opens this same picker.
 
-Users think in globs and will type `jira.com*` or `*.jira.com*`. In `SiteHost.normalize`, strip trailing `*` characters (before the existing trailing-dot trim). `*.` prefix is already handled. Matching semantics stay "host and all its subdomains"; paths are still ignored. No other wildcard support.
+Remove `addEmptyRule`'s "next uncovered app" auto-pick and `takenAppBundleIDs`; they don't make sense with cards.
+
+## Small extra: trailing `*` in sites
+
+Users type globs like `jira.com*`. In `SiteHost.normalize`, strip trailing `*` characters before the trailing-dot trim. `*.` prefix is already handled. Matching stays "host and all subdomains"; paths are still ignored.
 
 ## Not in scope
 
-- Path patterns (`jira.com/browse/*`). Host + subdomains is enough for this use case.
-- Manual rule ordering / drag to reorder. Precedence stays automatic and the existing caption "Checked most specific first: app + site, then site, then app." already explains it.
-- Grouping rules by app in the list.
+- Path patterns (`jira.com/browse/*`).
+- Manual reordering, drag and drop.
+- A live "try a link" tester that highlights the branch that would fire. Good follow-up (it would make the landing animation literally true), separate handover.
 
 ## Tests
 
-- `AppPickerModelTests`: replace `test_rows_marksTakenAppsDisabled_inBothBrowseAndSearch` with `test_rows_marksAppsWithRule_butKeepsThemNavigable` (rows carry `hasRule == true`, and `navigableEntries` contains them).
-- `SiteHostTests`: `normalize("jira.com*") == "jira.com"`, `normalize("*.jira.com*") == "jira.com"`, `normalize("https://jira.com/*") == "jira.com"`, `normalize("*")` is `nil`.
-- `RuleResolverTests`: add one explicit scenario test for the user's case (same app, app-only → profile A, app + `jira.com` → profile B; `https://foo.jira.com/x` from that app → B, `https://example.com` from that app → A, `https://jira.com` from another app → nil).
+- `RuleGroupsTests` (new): grouping and order; any-app group last; app with only site rules has `defaultRule == nil`; duplicate app-only rules land in `duplicateDefaults`; inert rule lands in any-app group.
+- `AppPickerModelTests`: replace the disabled test with one that checks `hasRule` is set and those rows are in `navigableEntries`.
+- `SiteHostTests`: `"jira.com*"` → `"jira.com"`, `"*.jira.com*"` → `"jira.com"`, `"https://jira.com/*"` → `"jira.com"`, `"*"` → `nil`.
+- `RuleResolverTests`: one scenario for the user's case (Claude app-only → Personal; Claude + `jira.com` → Work; `https://x.jira.com/a` from Claude → Work; `https://example.com` from Claude → Personal; `https://jira.com` from Mail → nil).
 
 ## Acceptance criteria
 
-1. In Settings, with an existing rule `Claude → Chrome Personal`, press "+", open the app picker on the new row: Claude is selectable (shows "has a rule").
-2. Picking Claude opens that row's site popover. Type `jira.com*`, confirm: the chip shows `jira.com`.
-3. Set destination to Chrome Work. No warning on either row.
-4. From Claude, a `https://yourco.jira.com/...` link opens in Work; any other link opens in Personal.
-5. Close the site popover without a site: the row shows the new amber warning; adding a site clears it.
-6. `xcodebuild test` passes; no changes outside the files named above plus tests.
+1. Existing users' rules appear grouped, nothing lost: app-only rule becomes the card's "all other links" row; their app+site rules appear inside the same card; any-app site rules sit in the "Any app" card at the bottom.
+2. `+ Add app` → Claude creates a Claude card. `+ Add sites` in it opens the site popover; typing `jira.com*` shows `jira.com`; set destination Chrome · Work.
+3. From Claude, `https://yourco.jira.com/...` opens in Work, any other link in the card's default.
+4. `+ Add app` → Claude again scrolls to and highlights the existing card, creates nothing.
+5. Setting "all other links" to Default browser removes the app-only rule; the card stays while it has site rules, and disappears when its last rule is deleted.
+6. `+ Add sites` then closing the popover empty leaves no inert row.
+7. Light and dark mode both look right; window at minimum width doesn't clip rows (clauses wrap via `OEFlowLayout` as today).
+8. `xcodebuild test` passes. Settings JSON on disk is byte-compatible with 1.1.3 (same keys, same shape).
 
-Put the results of 1 to 6 in the PR description. Don't commit screenshots.
+Put the results of 1 to 8 in the PR description. Don't commit screenshots.
