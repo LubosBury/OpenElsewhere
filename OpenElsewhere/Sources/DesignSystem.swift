@@ -679,7 +679,7 @@ enum OEAppIcon {
     }()
 }
 
-/// The app mark. Falls back to the vector compass when the bundle carries no
+/// The app mark. Falls back to the vector fork when the bundle carries no
 /// icon, so the tile never renders empty.
 struct OEAppIconView: View {
     var size: CGFloat
@@ -691,7 +691,7 @@ struct OEAppIconView: View {
                 .resizable()
                 .frame(width: size, height: size)
         } else {
-            CompassLogo(size: size, tint: tint)
+            ForkLogo(size: size, tint: tint)
         }
     }
 }
