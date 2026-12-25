@@ -18,16 +18,19 @@ enum RoutingValidation {
     /// OpenElsewhere's own bundle ID — never allowed as a target (would loop).
     static let ownBundleID = "com.openelsewhere.app"
 
-    /// Where to retry a link whose browser failed to open it (damaged, being
-    /// updated…): Safari, or `nil` when Safari is what just failed.
+    /// Which browser to try next after those in `failed` couldn't open a link
+    /// (damaged, being updated…): the user's default browser, then Safari,
+    /// then `nil` to give up.
     ///
-    /// Never the system default handler. That is normally OpenElsewhere, which
-    /// would route the link to the same broken browser again, without end.
-    static func retryAppURL(afterFailureOf failedAppURL: URL, safariURL: URL?) -> URL? {
-        guard let safariURL,
-              safariURL.standardizedFileURL.resolvingSymlinksInPath()
-                != failedAppURL.standardizedFileURL.resolvingSymlinksInPath() else { return nil }
-        return safariURL
+    /// Never the system default handler. That is normally OpenElsewhere, so
+    /// the link would be routed again with OpenElsewhere as its source app.
+    /// Per-app rules no longer match then, but the default browser and
+    /// any-app site rules do: if one of those is what failed, the link would
+    /// go back to the same broken browser without end.
+    static func retryBundleID(afterFailureOf failed: [String], defaultBrowserBundleID: String) -> String? {
+        let failed = Set(failed.map { $0.lowercased() })
+        return [defaultBrowserBundleID, fallbackBrowserBundleID]
+            .first { !failed.contains($0.lowercased()) }
     }
 
     enum ProfileFamily {
