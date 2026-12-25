@@ -1,12 +1,6 @@
 import Foundation
 import SwiftUI
 
-/// Resolved destination — which browser and (optionally) which profile.
-struct RoutingDestination: Sendable {
-    let browserBundleID: String
-    let profileDirectoryName: String?
-}
-
 /// `@MainActor`-isolated so `@Published` reads/writes can't race. All callers
 /// (SwiftUI views, the AppDelegate `@objc` handler) already run on the main
 /// thread; the annotation just makes that contract explicit to the compiler.
@@ -94,17 +88,17 @@ class RoutingEngine: ObservableObject {
     }
 
     /// Where a link from `bundleID` should open — the winning rule by the
-    /// fixed precedence in `RuleResolver`, or the default browser.
+    /// fixed precedence in `RuleResolver`, or the default browser and profile.
+    /// While routing is paused, always the default browser and profile.
     func destination(forSourceApp bundleID: String, url: URL) -> RoutingDestination {
-        if let rule = RuleResolver.resolve(rules: rules, sourceApp: bundleID, url: url) {
-            return RoutingDestination(
-                browserBundleID: rule.targetBrowserBundleID,
-                profileDirectoryName: rule.profileDirectoryName
-            )
-        }
-        return RoutingDestination(
-            browserBundleID: defaultBrowserBundleID,
-            profileDirectoryName: defaultProfileDirectoryName
+        RuleResolver.destination(
+            rules: isEnabled ? rules : [],
+            fallback: RoutingDestination(
+                browserBundleID: defaultBrowserBundleID,
+                profileDirectoryName: defaultProfileDirectoryName
+            ),
+            sourceApp: bundleID,
+            url: url
         )
     }
 

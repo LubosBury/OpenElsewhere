@@ -1,5 +1,11 @@
 import Foundation
 
+/// Resolved destination — which browser and (optionally) which profile.
+struct RoutingDestination: Equatable, Sendable {
+    let browserBundleID: String
+    let profileDirectoryName: String?
+}
+
 /// Picks the rule a link should follow.
 ///
 /// Precedence is fixed, most specific first — there is no user-managed order:
@@ -13,6 +19,17 @@ import Foundation
 /// `http`/`https` links are matched against sites. `nil` means no rule
 /// applies and the default browser takes the link.
 enum RuleResolver {
+
+    /// The winning rule's browser and profile, or `fallback` — profile
+    /// included — when no rule applies. Paused routing passes no rules.
+    static func destination(rules: [RoutingRule],
+                            fallback: RoutingDestination,
+                            sourceApp: String,
+                            url: URL) -> RoutingDestination {
+        guard let rule = resolve(rules: rules, sourceApp: sourceApp, url: url) else { return fallback }
+        return RoutingDestination(browserBundleID: rule.targetBrowserBundleID,
+                                  profileDirectoryName: rule.profileDirectoryName)
+    }
 
     static func resolve(rules: [RoutingRule], sourceApp: String, url: URL) -> RoutingRule? {
         if let host = SiteHost.host(of: url) {
