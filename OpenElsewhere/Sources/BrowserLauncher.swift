@@ -226,7 +226,8 @@ enum BrowserLauncher {
     }
 
     /// Hand the URL to LaunchServices for the given app. This is the universal
-    /// fallback: no profile targeting, but it always delivers the URL.
+    /// fallback: no profile targeting. If the app can't open it, Safari gets
+    /// the URL instead (see `RoutingValidation.retryAppURL`).
     private static func openURL(_ url: URL, inAppAt appURL: URL) async {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
@@ -237,7 +238,11 @@ enum BrowserLauncher {
                                                   configuration: configuration)
         } catch {
             logger.error("open(\(url.absoluteString, privacy: .private)) in \(appURL.lastPathComponent, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
-            NSWorkspace.shared.open(url)
+            let safariURL = NSWorkspace.shared.urlForApplication(
+                withBundleIdentifier: RoutingValidation.fallbackBrowserBundleID)
+            if let retryURL = RoutingValidation.retryAppURL(afterFailureOf: appURL, safariURL: safariURL) {
+                await openURL(url, inAppAt: retryURL)
+            }
         }
     }
 

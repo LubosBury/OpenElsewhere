@@ -223,4 +223,12 @@ final class RoutingValidationTests: XCTestCase {
             .profileNotFound
         )
     }
+
+    func testRetryAfterFailedOpenIsSafariOnceAndNeverTheSystemDefault() {
+        let safari = URL(fileURLWithPath: "/Applications/Safari.app")
+        let chrome = URL(fileURLWithPath: "/Applications/Google Chrome.app")
+        XCTAssertEqual(RoutingValidation.retryAppURL(afterFailureOf: chrome, safariURL: safari), safari)
+        XCTAssertNil(RoutingValidation.retryAppURL(afterFailureOf: safari, safariURL: safari))
+        XCTAssertNil(RoutingValidation.retryAppURL(afterFailureOf: chrome, safariURL: nil))
+    }
 }
