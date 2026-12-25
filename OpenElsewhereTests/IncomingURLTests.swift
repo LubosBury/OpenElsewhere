@@ -35,4 +35,23 @@ final class IncomingURLTests: XCTestCase {
         XCTAssertFalse(IncomingURL.isAllowed(URL(string: "x-foo:bar")!))
         XCTAssertFalse(IncomingURL.isAllowed(URL(string: "https:///path")!))
     }
+
+    func testHTMLFilesFromOpenDocumentsEventKeepsOnlyLocalHTML() {
+        func event(_ urls: [String]) -> NSAppleEventDescriptor {
+            let event = NSAppleEventDescriptor.appleEvent(
+                withEventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEOpenDocuments),
+                targetDescriptor: nil, returnID: AEReturnID(kAutoGenerateReturnID),
+                transactionID: AETransactionID(kAnyTransactionID))
+            let list = NSAppleEventDescriptor.list()
+            for url in urls { list.insert(NSAppleEventDescriptor(fileURL: URL(string: url)!), at: 0) }
+            event.setParam(list, forKeyword: AEKeyword(keyDirectObject))
+            return event
+        }
+        let files = IncomingURL.htmlFiles(in: event([
+            "file:///tmp/a.html", "file:///tmp/T%C3%A9st%20b.HTM", "file:///tmp/c.xhtml",
+            "file:///etc/hosts", "file:///tmp/run.command", "file:///tmp/d.pdf", "https://a.com/e.html"
+        ]))
+        XCTAssertEqual(files.map(\.lastPathComponent), ["a.html", "Tést b.HTM", "c.xhtml"])
+        XCTAssertEqual(IncomingURL.htmlFiles(in: event([])), [])
+    }
 }

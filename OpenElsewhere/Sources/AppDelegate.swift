@@ -24,6 +24,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             forEventClass: AEEventClass(kInternetEventClass),
             andEventID: AEEventID(kAEGetURL)
         )
+        // The default browser is also the default app for HTML files, which
+        // arrive as "open documents" rather than GetURL. Without a handler,
+        // double-clicking one does nothing at all.
+        NSAppleEventManager.shared().setEventHandler(
+            self,
+            andSelector: #selector(handleOpenDocuments(event:reply:)),
+            forEventClass: AEEventClass(kCoreEventClass),
+            andEventID: AEEventID(kAEOpenDocuments)
+        )
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -38,6 +47,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // callable from this @objc entry point without an async hop.
         MainActor.assumeIsolated {
             dispatch(event: event)
+        }
+    }
+
+    @objc func handleOpenDocuments(event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
+        MainActor.assumeIsolated {
+            let files = IncomingURL.htmlFiles(in: event)
+            guard !files.isEmpty else { return }
+            let browser = RoutingEngine.shared.defaultBrowserBundleID
+            Task { await BrowserLauncher.openFiles(files, inBrowser: browser) }
         }
     }
 
