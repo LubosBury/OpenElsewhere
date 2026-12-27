@@ -1,4 +1,5 @@
 import Foundation
+import UniformTypeIdentifiers
 
 /// Pure validator for incoming `kAEGetURL` strings.
 ///
@@ -23,6 +24,23 @@ enum IncomingURL {
             return nil
         }
         return components.url
+    }
+
+    /// The HTML files in an "open documents" Apple Event. Anything else is
+    /// left out: `Info.plist` claims only HTML, but any process can send the
+    /// event, and a browser must not be handed arbitrary files.
+    static func htmlFiles(in event: NSAppleEventDescriptor) -> [URL] {
+        guard let direct = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject)) else { return [] }
+        let list = direct.coerce(toDescriptorType: typeAEList) ?? direct
+        guard list.numberOfItems > 0 else { return [] }
+        return (1...list.numberOfItems)
+            .compactMap { list.atIndex($0)?.fileURLValue }
+            .filter(isHTMLFile)
+    }
+
+    static func isHTMLFile(_ url: URL) -> Bool {
+        guard url.isFileURL, let type = UTType(filenameExtension: url.pathExtension) else { return false }
+        return type.conforms(to: .html) || type.identifier == "public.xhtml"
     }
 
     /// Belt-and-braces check for an already-constructed `URL` before handing

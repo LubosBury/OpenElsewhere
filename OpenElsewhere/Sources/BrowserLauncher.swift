@@ -141,6 +141,25 @@ enum BrowserLauncher {
         }
     }
 
+    /// Opens local HTML files in `bundleID`, or in Safari if that isn't a
+    /// browser. Plain LaunchServices open: files take no part in rules,
+    /// profiles or scripting. On failure it only logs — asking the system
+    /// default would send the files straight back here.
+    static func openFiles(_ files: [URL], inBrowser bundleID: String) async {
+        let target = RoutingValidation.isValidTargetBrowser(bundleID: bundleID)
+            ? bundleID : RoutingValidation.fallbackBrowserBundleID
+        guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: target) else {
+            logger.error("Could not locate target browser '\(target, privacy: .public)'; dropping files.")
+            return
+        }
+        do {
+            _ = try await NSWorkspace.shared.open(files, withApplicationAt: appURL,
+                                                  configuration: NSWorkspace.OpenConfiguration())
+        } catch {
+            logger.error("Opening HTML files in \(appURL.lastPathComponent, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     // MARK: - Detection
 
     /// Browsers we know enforce a single-instance policy at the binary level.
