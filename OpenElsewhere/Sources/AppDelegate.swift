@@ -75,12 +75,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // is. The Apple Event handler cannot await, so the work is handed to a
         // main-actor Task; the event returns immediately, which is correct —
         // the sender does not wait on us.
-        guard engine.isEnabled else {
-            let fallbackBrowser = engine.defaultBrowserBundleID
-            Task { await BrowserLauncher.open(url, inBrowser: fallbackBrowser) }
-            return
-        }
-
         let destination = engine.destination(forSourceApp: senderBundleID, url: url)
         Task {
             await BrowserLauncher.open(url,

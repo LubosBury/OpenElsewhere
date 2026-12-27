@@ -84,4 +84,15 @@ final class RuleResolverTests: XCTestCase {
         XCTAssertEqual(resolve(claude, "https://example.com", in: scenario), claudePersonal)
         XCTAssertNil(resolve(mail, "https://jira.com", in: scenario))
     }
+
+    func test_destination_withoutMatchingRule_keepsFallbackProfile() {
+        let fallback = RoutingDestination(browserBundleID: "com.google.Chrome", profileDirectoryName: "Profile 1")
+        func destination(_ rules: [RoutingRule]) -> RoutingDestination {
+            RuleResolver.destination(rules: rules, fallback: fallback, sourceApp: whatsApp,
+                                     url: URL(string: "https://github.com/x")!)
+        }
+        XCTAssertEqual(destination(rules).browserBundleID, r3.targetBrowserBundleID)
+        // No rules is also what paused routing passes.
+        XCTAssertEqual(destination([]), fallback)
+    }
 }
