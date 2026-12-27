@@ -79,7 +79,8 @@ enum BrowserLauncher {
 
     static func open(_ url: URL,
                      inBrowser bundleID: String,
-                     profileDirectory: String? = nil) async {
+                     profileDirectory: String? = nil,
+                     afterFailureOf alreadyFailed: [String] = []) async {
         guard IncomingURL.isAllowed(url) else {
             logger.warning("Refusing to open URL with disallowed scheme or missing host: \(url.absoluteString, privacy: .private)")
             return
@@ -102,6 +103,8 @@ enum BrowserLauncher {
         }
 
         let caps = BrowserCapabilities.forBundleID(effectiveBundleID)
+        // Both IDs: a stored target that isn't a browser was tried as Safari.
+        let attempted = alreadyFailed + [bundleID, effectiveBundleID]
 
         switch caps.family {
         case .chromium where isStrictSingleInstance(bundleID: effectiveBundleID, appURL: browserAppURL):
@@ -109,7 +112,7 @@ enum BrowserLauncher {
             // is the only route to tab behaviour. Fall back to a plain open,
             // which yields the popup but at least delivers the URL.
             if launchViaAppleScript(url: url, bundleID: effectiveBundleID) { return }
-            await openURL(url, inAppAt: browserAppURL)
+            await openURL(url, inAppAt: browserAppURL, attempted: attempted)
 
         case .chromium:
             let profileArgs = chromiumProfileArgs(effectiveProfile)
@@ -118,7 +121,7 @@ enum BrowserLauncher {
                                        arguments: profileArgs + [url.absoluteString]) {
                 return
             }
-            await openURL(url, inAppAt: browserAppURL)
+            await openURL(url, inAppAt: browserAppURL, attempted: attempted)
 
         case .firefox:
             let profileArgs = firefoxProfileArgs(effectiveProfile)
@@ -127,17 +130,17 @@ enum BrowserLauncher {
                                        arguments: profileArgs + ["--new-tab", url.absoluteString]) {
                 return
             }
-            await openURL(url, inAppAt: browserAppURL)
+            await openURL(url, inAppAt: browserAppURL, attempted: attempted)
 
         case .safari:
             if let effectiveProfile, !effectiveProfile.isEmpty,
                await launchSafariWithProfile(url: url, appURL: browserAppURL, profileName: effectiveProfile) {
                 return
             }
-            await openURL(url, inAppAt: browserAppURL)
+            await openURL(url, inAppAt: browserAppURL, attempted: attempted)
 
         case .unknown:
-            await openURL(url, inAppAt: browserAppURL)
+            await openURL(url, inAppAt: browserAppURL, attempted: attempted)
         }
     }
 
@@ -245,8 +248,9 @@ enum BrowserLauncher {
     }
 
     /// Hand the URL to LaunchServices for the given app. This is the universal
-    /// fallback: no profile targeting, but it always delivers the URL.
-    private static func openURL(_ url: URL, inAppAt appURL: URL) async {
+    /// fallback: no profile targeting. If the app can't open it, the default
+    /// browser and then Safari are tried (see `RoutingValidation.retryBundleID`).
+    private static func openURL(_ url: URL, inAppAt appURL: URL, attempted: [String]) async {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
 
@@ -256,7 +260,14 @@ enum BrowserLauncher {
                                                   configuration: configuration)
         } catch {
             logger.error("open(\(url.absoluteString, privacy: .private)) in \(appURL.lastPathComponent, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
-            NSWorkspace.shared.open(url)
+            let engine = RoutingEngine.shared
+            let defaultBrowser = engine.defaultBrowserBundleID
+            guard let next = RoutingValidation.retryBundleID(afterFailureOf: attempted,
+                                                             defaultBrowserBundleID: defaultBrowser) else { return }
+            await open(url,
+                       inBrowser: next,
+                       profileDirectory: next == defaultBrowser ? engine.defaultProfileDirectoryName : nil,
+                       afterFailureOf: attempted)
         }
     }
 

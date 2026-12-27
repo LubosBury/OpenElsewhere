@@ -223,4 +223,23 @@ final class RoutingValidationTests: XCTestCase {
             .profileNotFound
         )
     }
+
+    private func retry(_ failed: [String], default browser: String) -> String? {
+        RoutingValidation.retryBundleID(afterFailureOf: failed, defaultBrowserBundleID: browser)
+    }
+
+    func testRetryAfterRuleTargetFailedUsesDefaultBrowserThenSafari() {
+        let chrome = "com.google.Chrome", firefox = "org.mozilla.firefox", safari = "com.apple.Safari"
+        XCTAssertEqual(retry([chrome], default: firefox), firefox)
+        XCTAssertEqual(retry([chrome, firefox], default: firefox), safari)
+        XCTAssertNil(retry([chrome, firefox, safari], default: firefox))
+    }
+
+    func testRetryAfterDefaultBrowserFailedUsesSafariOnceThenStops() {
+        let chrome = "com.google.Chrome", safari = "com.apple.Safari"
+        XCTAssertEqual(retry([chrome], default: chrome), safari)
+        XCTAssertEqual(retry(["com.google.chrome"], default: chrome), safari)
+        XCTAssertNil(retry([chrome, safari], default: chrome))
+        XCTAssertNil(retry([safari], default: safari))
+    }
 }
