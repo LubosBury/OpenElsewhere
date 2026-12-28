@@ -6,12 +6,13 @@
 #
 # Environment:
 #   TEAM_ID           Apple Developer Team ID to sign with (default: 78QQBJB52G).
-#   NOTARY_PROFILE    notarytool keychain profile name (default: purser-notary).
+#   NOTARY_PROFILE    asc (App Store Connect CLI) profile holding the API key used
+#                     for notarization (default: juice).
 #
 # What it does:
 #   1. Preflight checks (on main, clean tree, up to date with origin/main,
 #      tag v<version> unused, gh auth ok, Developer ID identity present,
-#      notarytool keychain profile reachable, SUPublicEDKey configured).
+#      asc notarization profile accepted by Apple, SUPublicEDKey configured).
 #   2. Builds, signs, notarizes, and staples build/OpenElsewhere-<version>.dmg.
 #   3. Copies the DMG to build/OpenElsewhere.dmg (stable landing-page asset).
 #   4. Downloads Sparkle CLI tools (cached in build/sparkle/), fetches the
@@ -37,7 +38,7 @@ fi
 
 TAG="v${VERSION}"
 TEAM_ID="${TEAM_ID:-78QQBJB52G}"
-NOTARY_PROFILE="${NOTARY_PROFILE:-purser-notary}"
+NOTARY_PROFILE="${NOTARY_PROFILE:-juice}"
 DEFAULT_SPARKLE_VERSION="2.10.1"
 DEFAULT_SPARKLE_SHA256="1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27"
 SPARKLE_VERSION="${SPARKLE_VERSION:-${DEFAULT_SPARKLE_VERSION}}"
@@ -60,10 +61,10 @@ STABLE_DMG="build/OpenElsewhere.dmg"
 
 echo "==> Preflight checks for ${TAG}"
 
-for tool in git gh xcodegen create-dmg xcodebuild xcrun security curl tar shasum python3; do
+for tool in git gh asc xcodegen create-dmg xcodebuild xcrun security curl tar shasum python3; do
   command -v "${tool}" >/dev/null || {
     echo "FAIL: missing dependency '${tool}'." >&2
-    echo "  brew install xcodegen create-dmg gh" >&2
+    echo "  brew install xcodegen create-dmg gh asc" >&2
     exit 1
   }
 done
@@ -108,8 +109,8 @@ if ! printf '%s\n' "${IDENTITIES}" | grep -q "Developer ID Application:.*(${TEAM
   exit 1
 fi
 
-echo "    checking notarytool keychain profile '${NOTARY_PROFILE}'"
-xcrun notarytool history --keychain-profile "${NOTARY_PROFILE}" >/dev/null
+echo "    checking asc notarization profile '${NOTARY_PROFILE}'"
+asc --profile "${NOTARY_PROFILE}" notarization list >/dev/null
 
 echo "    checking SUPublicEDKey in project.yml"
 if grep -q "REPLACE_WITH_PUBLIC_KEY" project.yml; then

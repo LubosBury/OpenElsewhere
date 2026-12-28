@@ -9,12 +9,12 @@ OpenElsewhere ships as **one** distribution artifact: a Developer ID-signed, har
 ### Already configured on the owner's Mac
 
 - **Developer ID Application** signing certificate for team `78QQBJB52G` in the login keychain.
-- **`notarytool` keychain profile** named `purser-notary` (team `78QQBJB52G`).
+- **`asc` profile** named `juice`: an App Store Connect API key of team `78QQBJB52G`, kept in the login keychain by the [App Store Connect CLI](https://github.com/rorkai/App-Store-Connect-CLI). Used for notarization; unlike an app-specific password, it survives Apple Account password changes.
 
 ### Remaining CLI tools
 
 ```bash
-brew install xcodegen create-dmg gh
+brew install xcodegen create-dmg gh asc
 gh auth login
 ```
 
@@ -28,15 +28,14 @@ gh auth login
 
    You should see a line containing `Developer ID Application: … (78QQBJB52G)`.
 
-2. Store a `notarytool` keychain profile for team `78QQBJB52G`:
+2. Create an API key in [App Store Connect](https://appstoreconnect.apple.com/access/integrations/api) (team `78QQBJB52G`), download its `.p8` file and store it:
 
    ```bash
-   xcrun notarytool store-credentials <profile-name> \
-     --apple-id <your-apple-id> \
-     --team-id 78QQBJB52G
+   asc auth login --name juice --key-id <KEY_ID> --issuer-id <ISSUER_ID> --private-key <path-to-AuthKey.p8>
+   asc --profile juice notarization list
    ```
 
-   Use `purser-notary` as `<profile-name>` to match the default, or pass `NOTARY_PROFILE=<profile-name>` when running the scripts.
+   To use a differently named profile, pass `NOTARY_PROFILE=<profile-name>` when running the scripts.
 
 ---
 
@@ -50,7 +49,7 @@ From a clean, up-to-date `main` branch:
 
 `scripts/release.sh` runs the full release in one command:
 
-1. **Preflight** — verifies you are on `main`, the working tree is clean and synced with `origin/main`, tag `v1.1.0` does not exist yet, `gh auth status` succeeds, the `Developer ID Application` certificate for team `78QQBJB52G` is present, the `purser-notary` profile responds to `xcrun notarytool history`, `SUPublicEDKey` in `project.yml` is no longer the placeholder, and the Sparkle version pinned in `OpenElsewhere.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` matches `SPARKLE_VERSION`.
+1. **Preflight** — verifies you are on `main`, the working tree is clean and synced with `origin/main`, tag `v1.1.0` does not exist yet, `gh auth status` succeeds, the `Developer ID Application` certificate for team `78QQBJB52G` is present, Apple accepts the `juice` profile (`asc notarization list`), `SUPublicEDKey` in `project.yml` is no longer the placeholder, and the Sparkle version pinned in `OpenElsewhere.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` matches `SPARKLE_VERSION`.
 2. **Build, sign, notarize, staple** — invokes `scripts/build-dmg.sh 1.1.0 <build>` with `CURRENT_PROJECT_VERSION` set to `git rev-list --count HEAD` (monotonically increasing on `main`). Verifies bundle ID (`com.openelsewhere.app`), version, hardened runtime, team `78QQBJB52G`, shipped entitlements (`com.apple.security.automation.apple-events` only), `stapler validate`, and `spctl`.
 3. **Stable asset** — copies `build/OpenElsewhere-1.1.0.dmg` to `build/OpenElsewhere.dmg` so `https://github.com/LubosBury/OpenElsewhere/releases/latest/download/OpenElsewhere.dmg` always resolves to the latest release.
 4. **Sparkle appcast** — downloads Sparkle's CLI tools into `build/sparkle/` (cached, gitignored), verifies the tarball SHA-256 against `SPARKLE_SHA256` before extraction (and re-checks `build/sparkle/.sha256` on cache hits), fetches the previous `appcast.xml` from `releases/latest/download/appcast.xml` if one exists, copies the versioned DMG into `build/updates/`, and runs `generate_appcast` using the EdDSA private key in the login keychain. Validates that `build/updates/appcast.xml` contains the new `sparkle:version` (`CFBundleVersion`) and a `sparkle:edSignature` before tagging anything.
@@ -174,7 +173,7 @@ Quick local build (signed with team `78QQBJB52G`, skips notarization):
 NOTARIZE=0 ./scripts/build-dmg.sh 1.1.0 42
 ```
 
-Full notarized local build (defaults to `NOTARIZE=1`, `TEAM_ID=78QQBJB52G`, `NOTARY_PROFILE=purser-notary`):
+Full notarized local build (defaults to `NOTARIZE=1`, `TEAM_ID=78QQBJB52G`, `NOTARY_PROFILE=juice`):
 
 ```bash
 ./scripts/build-dmg.sh 1.1.0 42
@@ -191,11 +190,11 @@ Full notarized local build (defaults to `NOTARIZE=1`, `TEAM_ID=78QQBJB52G`, `NOT
 Make sure the personal team's Developer ID Application certificate is installed and unlocked in your login keychain. The scripts intentionally pin `TEAM_ID=78QQBJB52G` so a build is never signed with another team's certificate.
 
 **Notarization fails with authentication error.**
-Verify the keychain profile works directly:
+Verify the `asc` profile works directly:
 ```bash
-xcrun notarytool history --keychain-profile "${NOTARY_PROFILE:-purser-notary}"
+asc --profile "${NOTARY_PROFILE:-juice}" notarization list
 ```
-If the app-specific password expired, re-run `xcrun notarytool store-credentials`.
+If the API key was revoked, create a new one and re-run `asc auth login` (see "Recreating credentials on a new Mac").
 
 **Notarization is rejected for hardened runtime.**
 `ENABLE_HARDENED_RUNTIME` must be `YES` in the `base` settings of `project.yml`. Re-run `xcodegen generate` after changing `project.yml`.

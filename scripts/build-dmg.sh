@@ -9,7 +9,8 @@
 #   NOTARIZE          Set to 0 to skip notarization/stapling for quick local tests
 #                     (default: 1 — notarizes and staples).
 #   TEAM_ID           Apple Developer Team ID to sign with (default: 78QQBJB52G).
-#   NOTARY_PROFILE    notarytool keychain profile name (default: purser-notary).
+#   NOTARY_PROFILE    asc (App Store Connect CLI) profile holding the API key used
+#                     for notarization (default: juice).
 #
 # Produces build/OpenElsewhere-<version>.dmg and prints its SHA256.
 
@@ -23,7 +24,7 @@ fi
 
 BUILD_NUMBER="${2:-$(git rev-list --count HEAD)}"
 TEAM_ID="${TEAM_ID:-78QQBJB52G}"
-NOTARY_PROFILE="${NOTARY_PROFILE:-purser-notary}"
+NOTARY_PROFILE="${NOTARY_PROFILE:-juice}"
 NOTARIZE="${NOTARIZE:-1}"
 EXPECTED_BUNDLE_ID="com.openelsewhere.app"
 
@@ -44,6 +45,11 @@ for tool in xcodegen create-dmg xcodebuild codesign spctl security xcrun python3
     exit 1
   }
 done
+if [[ "${NOTARIZE}" == "1" ]] && ! command -v asc >/dev/null; then
+  echo "Missing dependency: asc (needed to notarize; NOTARIZE=0 skips it)" >&2
+  echo "  brew install asc" >&2
+  exit 1
+fi
 
 echo "==> Preflight: checking Developer ID Application identity for team ${TEAM_ID}"
 IDENTITIES="$(security find-identity -v -p codesigning 2>&1 || true)"
@@ -191,10 +197,9 @@ codesign --force --sign "${SIGN_IDENTITY}" --timestamp "${DMG_PATH}"
 codesign --verify --verbose=2 "${DMG_PATH}"
 
 if [[ "${NOTARIZE}" == "1" ]]; then
-  echo "==> Submitting to Apple notary service using keychain profile '${NOTARY_PROFILE}'"
-  xcrun notarytool submit "${DMG_PATH}" \
-    --keychain-profile "${NOTARY_PROFILE}" \
-    --wait
+  echo "==> Submitting to Apple notary service using asc profile '${NOTARY_PROFILE}'"
+  # Exits non-zero if Apple rejects the DMG; stapling below fails too in that case.
+  asc --profile "${NOTARY_PROFILE}" notarization submit --file "${DMG_PATH}" --wait
 
   echo "==> Stapling and validating notarization ticket"
   xcrun stapler staple "${DMG_PATH}"
