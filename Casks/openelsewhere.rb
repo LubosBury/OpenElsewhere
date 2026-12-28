@@ -1,6 +1,6 @@
 cask "openelsewhere" do
-  version "1.1.5"
-  sha256 "7779f85761619d8da8b4dbb5abda16c801f8a71758df9efa3b4a8ea6222511c7"
+  version "1.1.6"
+  sha256 "56c47a599ea4f2621c5fbf66e59b743eb3f858524d49da0bb3c3f4a3cc4c68a0"
 
   url "https://github.com/LubosBury/OpenElsewhere/releases/download/v#{version}/OpenElsewhere-#{version}.dmg"
   name "OpenElsewhere"
