@@ -51,7 +51,16 @@ struct RuleStore {
                 return recovered
             }
         }
-        return loadLegacy()
+        guard let data = defaults.data(forKey: Self.legacyKey) else { return [] }
+        switch decode(data, key: Self.legacyKey) {
+        case .success(let rules):
+            return rules
+        case .failure:
+            // The broken blob is in the backup. Write an empty list so the
+            // next launch doesn't back up the same blob once more.
+            save([])
+            return []
+        }
     }
 
     /// The backup key of site rules that couldn't be read, while the user

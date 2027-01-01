@@ -147,4 +147,21 @@ final class RuleStoreTests: XCTestCase {
         XCTAssertEqual(RuleStore(defaults: defaults).load(), [])
         XCTAssertEqual(backupKeys().count, 1)
     }
+
+    /// Like a corrupt v2 blob, a corrupt legacy blob must be backed up once,
+    /// not again on every launch.
+    func test_corruptLegacy_noV2_backsUpOnlyOnce() throws {
+        defaults.set(Data("broken".utf8), forKey: RuleStore.legacyKey)
+        let store = RuleStore(defaults: defaults)
+
+        _ = store.load()
+        let backup = try XCTUnwrap(backupKeys().first)
+        XCTAssertEqual(defaults.data(forKey: backup), Data("broken".utf8))
+        // Backup keys are per-second; clear it so a second backup in the same
+        // second would still be caught.
+        defaults.removeObject(forKey: backup)
+
+        XCTAssertEqual(store.load(), [])
+        XCTAssertEqual(backupKeys().count, 0, "a second launch must not back up again")
+    }
 }
