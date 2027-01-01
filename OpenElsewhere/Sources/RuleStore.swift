@@ -51,16 +51,7 @@ struct RuleStore {
                 return recovered
             }
         }
-        guard let data = defaults.data(forKey: Self.legacyKey) else { return [] }
-        switch decode(data, key: Self.legacyKey) {
-        case .success(let rules):
-            return rules
-        case .failure:
-            // The broken blob is in the backup. Write an empty list so the
-            // next launch doesn't back up the same blob once more.
-            save([])
-            return []
-        }
+        return loadLegacy()
     }
 
     /// The backup key of site rules that couldn't be read, while the user
@@ -75,7 +66,14 @@ struct RuleStore {
 
     private func loadLegacy() -> [RoutingRule] {
         guard let data = defaults.data(forKey: Self.legacyKey) else { return [] }
-        return (try? decode(data, key: Self.legacyKey).get()) ?? []
+        guard case .success(let rules) = decode(data, key: Self.legacyKey) else {
+            // Remove the blob, now in the backup, so the next launch doesn't
+            // back it up again. Don't write an empty v2 list instead: it would
+            // hide legacy rules that `SandboxMigration` copies in afterwards.
+            defaults.removeObject(forKey: Self.legacyKey)
+            return []
+        }
+        return rules
     }
 
     func save(_ rules: [RoutingRule]) {

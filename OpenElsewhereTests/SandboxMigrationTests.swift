@@ -81,6 +81,21 @@ final class SandboxMigrationTests: XCTestCase {
         XCTAssertNil(defaults.string(forKey: SandboxMigration.defaultBrowserKey))
     }
 
+    /// Checking for existing rules repairs a corrupt legacy blob. That must not
+    /// leave an empty v2 list behind, which would hide the migrated rules.
+    func test_corruptLegacy_stillLoadsRulesMigratedFromLegacyOnlyContainer() throws {
+        defaults.set(Data("broken".utf8), forKey: RuleStore.legacyKey)
+        let rule = RoutingRule(sourceAppBundleID: "com.apple.mail",
+                               targetBrowserBundleID: "com.google.Chrome")
+        let plistURL = try writeContainerPlist([
+            RuleStore.legacyKey: try JSONEncoder().encode([rule])
+        ])
+
+        XCTAssertTrue(SandboxMigration.migrateIfNeeded(defaults: defaults, containerPlistURL: plistURL))
+
+        XCTAssertEqual(RuleStore(defaults: defaults).load(), [rule])
+    }
+
     func test_missingPlist_setsFlagAndContinuesCleanly() {
         let missingURL = tempDir.appendingPathComponent("does-not-exist.plist")
 
